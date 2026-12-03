@@ -68,3 +68,11 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+*.log
+
+# ---- Hard-case set: only the CSVs are committed ----
+data/hardcase/images/
+data/hardcase/labels/
+data/hardcase/review/
+data/hardcase/*.yaml
+data/hardcase/tag_*.txt

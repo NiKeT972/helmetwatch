@@ -79,9 +79,10 @@ macOS / Linux:
 ## Progress
 
 - [x] **Phase 0** — `.gitignore` (first commit), `docs/REFERENCE_NOTES.md`, `CLAUDE.md`, `.env.example`, phase plan
-- [ ] **Phase 1** — repo skeleton, licence, pinned requirements, run scripts; dataset download + convert to 3 classes + checks
-      (class counts, empty labels, out-of-image boxes, pHash duplicates across splits); split with ≥ 200 test no_helmet;
-      hard-case set tooling; `data/README.md` with licences/citations
+- [x] **Phase 1** — repo skeleton, licence (AGPL-3.0), pinned requirements, run scripts, placeholder app;
+      `scripts/download_data.py`, `prepare_data.py` (3 classes, box checks, dual pHash dedup, group-aware split),
+      `pseudo_label_persons.py` (COCO person boxes), `build_hardcase.py` (56 tagged test images); `data/README.md`; 21 tests.
+      Result: 7,035 images; test has 955 no_helmet; 0 cross-split duplicates.
 - [ ] **Phase 2** — `training/train_kaggle.ipynb` (1280 px, small vs medium, auto-resume, OOM halving, recall-first per-class
       thresholds, test + hard-case eval, worker-level accuracy, export pt/ONNX/json, HF Hub upload).
       **Stop: user runs it on Kaggle and returns the exported files/metrics.**
@@ -93,6 +94,17 @@ macOS / Linux:
       repo description/topics, resume bullets + 60-second pitch
 
 ## Decisions log
+
+- Data: Hard Hat Workers via HF mirror `hf-vision/hardhat` (public domain, no login). andrewmvd/Kaggle is a resized
+  subset of it (off by default); SHWD optional/off until its licence is confirmed by the user.
+- Person class is pseudo-labelled with COCO YOLO26m (conf 0.40, 640 px, human labels win). In this cloud session only
+  the **test** split was pseudo-labelled (CPU); the Kaggle notebook (Phase 2) must run `pseudo_label_persons.py` on
+  train/val (it skips splits already listed in `data/yolo/pseudo_persons.json`), or rebuild everything from scratch.
+- Dedup thresholds (phash ≤ 8 or centre-crop phash ≤ 6) were validated by eye; see `data/README.md`.
+- Hard-case review found no carried helmets and almost no caps/hoods in HHW: these behaviours rely on unit tests
+  and are stated limitations. `helmet_off_head` → replaced by automatic `odd_pose` tag.
+- `numpy==2.4.6` chosen because 2.5 needs Python ≥ 3.12 and we support 3.11.
+- Cloud-session note: the "helmetwatch" environment allows Hugging Face, GitHub releases and download.pytorch.org.
 
 - No `main` branch existed on the remote. Work is pushed to the session branch; the user can make it the default or merge it.
 - Model weights: HF Hub model repo, set by `HF_MODEL_REPO` in `.env` (never committed).
