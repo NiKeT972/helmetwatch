@@ -1,0 +1,5 @@
+# Tests + dataset preparation (not needed to run the app).
+-r requirements.txt
+pytest==9.2.0
+ImageHash==4.3.2
+pyarrow==26.0.1

@@ -1,0 +1,63 @@
+# Data preparation config for scripts/download_data.py and scripts/prepare_data.py.
+# Every source is mapped onto the three HelmetWatch classes:
+#   0 person     - a whole worker (body box)
+#   1 helmet     - a head wearing a safety helmet / hard hat
+#   2 no_helmet  - a bare head (caps, hoods, hair... anything that is not a hard hat)
+# A label that maps to `null` is dropped (e.g. a helmet that is carried, not worn).
+
+classes: [person, helmet, no_helmet]
+
+sources:
+  # Hard Hat Workers (Northeastern University - China) - public domain, ~7k images.
+  # Mirrored on Hugging Face as parquet (COCO-style xywh pixel boxes), so it downloads without an API key.
+  hard_hat_workers:
+    enabled: true
+    type: hf_parquet
+    repo: hf-vision/hardhat
+    files:
+      - data/train-00000-of-00001-3e0d95da2811afee.parquet
+      - data/test-00000-of-00001-9fc2e7e45a21ae43.parquet
+    class_map: {helmet: helmet, head: no_helmet, person: person}
+
+  # Kaggle "Hard Hat Detection" (andrewmvd), CC0, 5,000 images in Pascal VOC format.
+  # It is a resized subset of Hard Hat Workers, so the near-duplicate check removes most of it.
+  # Enable it to cross-check the deduplication, or if the Hugging Face mirror ever disappears.
+  # Download: kaggle datasets download -d andrewmvd/hard-hat-detection -p data/raw/andrewmvd --unzip
+  andrewmvd:
+    enabled: false
+    type: voc
+    path: data/raw/andrewmvd
+    class_map: {helmet: helmet, head: no_helmet, person: person}
+
+  # SHWD - Safety Helmet Wearing Dataset (VOC; classes `hat` = helmet, `person` = BARE HEAD).
+  # Many more bare heads (~111k). Off by default: download it by hand from its GitHub page and
+  # confirm the licence there before enabling (see data/README.md).
+  shwd:
+    enabled: false
+    type: voc
+    path: data/raw/shwd
+    class_map: {hat: helmet, person: no_helmet}
+
+checks:
+  min_box_px: 2            # boxes thinner than this (after clipping to the image) are dropped
+  max_outside_frac: 0.5    # a box with more than this share of its area outside the image is dropped, not clipped
+  max_empty_frac: 0.10     # keep at most this share of images that have no labels at all (backgrounds)
+
+dedup:
+  # Two images are "the same scene" if EITHER perceptual hash (imagehash.phash, 64 bits) is close.
+  # Checked by eye on Hard Hat Workers: whole-image distance <= 8 and centre-crop distance <= 6 were
+  # all true duplicates (re-crops, borders, different news-site watermarks); at 10+ different photos appear.
+  phash_max_hamming: 8     # whole image
+  center_crop: 0.8         # central 80% of the image, so borders and corner watermarks are ignored
+  center_max_hamming: 6
+  # Whole groups always stay in one split, so near-duplicates can never leak between train/val/test.
+
+split:
+  seed: 42
+  val_frac: 0.15
+  test_frac: 0.15
+  min_test_no_helmet: 200  # the most important metric needs enough bare heads in test
+  min_val_no_helmet: 150
+
+output_dir: data/yolo
+interim_dir: data/interim
