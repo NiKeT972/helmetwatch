@@ -3,8 +3,8 @@
 Per-worker safety-helmet compliance for factory and warehouse camera footage: it detects every worker, decides
 whether **that worker** is wearing a hard hat, and flags the scene as UNSAFE / CHECK NEEDED / SAFE.
 
-> **Status: work in progress.** The data pipeline is done (Phase 1). Training, the app, video tracking and the live demo
-> follow in the next phases. See [`CLAUDE.md`](CLAUDE.md) for the phase plan and progress.
+> **Status: work in progress.** The data pipeline (Phase 1) and the training notebook (Phase 2) are done; the model is
+> being trained. The app, video tracking and the live demo follow in the next phases. See [`CLAUDE.md`](CLAUDE.md) for the phase plan and progress.
 
 ## Data so far
 
@@ -14,6 +14,15 @@ whether **that worker** is wearing a hard hat, and flags the scene as UNSAFE / C
 - A 56-image **hard-case set** tagged by difficulty (tiny heads, crowds, low light, odd poses, back of head, ...).
 
 Details, licences and citations: [`data/README.md`](data/README.md).
+
+## Training
+
+[`training/train_kaggle.ipynb`](training/train_kaggle.ipynb) runs top to bottom on Kaggle's free T4 GPU (setup steps are in
+its first cell). It trains two YOLO26 sizes at 1280 px, keeps the one that is best at finding bare heads, picks
+per-class confidence thresholds on validation (recall-first for `no_helmet`), evaluates on the test split and every
+hard-case tag (per-class P/R/mAP, confusion matrix, worker-level accuracy, image verdict), and exports `best.pt`,
+`best.onnx`, `class_thresholds.json` and `metrics.json` to the Hugging Face Hub. The same code runs as a 2-minute CPU
+smoke test: `python training/kaggle_pipeline.py --smoke`.
 
 ## Quick start
 
