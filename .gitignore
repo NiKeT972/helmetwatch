@@ -1,0 +1,70 @@
+# ---- Private reference material (never published) ----
+_reference/
+
+# ---- Secrets ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# ---- Node ----
+node_modules/
+dist/
+npm-debug.log*
+
+# ---- Model weights / training outputs (hosted on Hugging Face Hub) ----
+*.pt
+*.pth
+*.onnx
+*.engine
+*.torchscript
+*.tflite
+weights/
+runs/
+wandb/
+
+# ---- Data (downloaded by scripts, never committed) ----
+data/raw/
+data/interim/
+data/processed/
+data/yolo/
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
+# ---- App runtime output ----
+outputs/
+snapshots/
+reports/
+*.db
+*.sqlite
+*.sqlite3
+flagged/
+.gradio/
+
+# ---- OS / editors ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
