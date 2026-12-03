@@ -3,6 +3,8 @@
 Usage:
     python scripts/build_hardcase.py --review   # 1) write review sheets for tagging by eye
     python scripts/build_hardcase.py            # 2) select + materialise data/hardcase/
+    python scripts/build_hardcase.py --from-csv data/hardcase/hardcase.csv
+                                                # rebuild exactly the committed selection
 
 Tags found automatically from labels / pixels:
     tiny_heads  a head shorter than 4.5 % of the image height (the smallest ~5 % of test images)
@@ -146,6 +148,51 @@ def write_review_sheets(test_dir: Path, review_dir: Path, min_head_px: int) -> N
     print(f"review sheets in {review_dir}: {len(crops)} bare-head crops, {len(off_head)} off-head helmet images")
 
 
+def read_selection(csv_path: Path, test_dir: Path) -> tuple[dict[str, set[str]], set[str]]:
+    """Read a committed hardcase.csv. Files missing from the test split are skipped with a warning."""
+    chosen, manual = {}, set()
+    for row in csv.DictReader(open(csv_path, encoding="utf-8")):
+        if not (test_dir / "images" / row["file"]).exists():
+            print(f"warning: {row['file']} is not in {test_dir} - skipped")
+            continue
+        chosen[row["file"]] = set(filter(None, row["tags"].split(";")))
+        if row.get("origin") == "manual":
+            manual.add(row["file"])
+    return chosen, manual
+
+
+def materialise(chosen: dict[str, set[str]], manual, test_dir: Path, out: Path, write_csv: bool = True) -> None:
+    """Copy the chosen test images + labels, write the per-tag data yamls and (unless the selection
+    was read from a CSV) hardcase.csv."""
+    for sub in ("images", "labels"):
+        shutil.rmtree(out / sub, ignore_errors=True)
+        (out / sub).mkdir(parents=True)
+    per_tag: dict[str, list[str]] = defaultdict(list)
+    rows = []
+    for name in sorted(chosen):
+        shutil.copy2(test_dir / "images" / name, out / "images" / name)
+        stem = Path(name).stem
+        shutil.copy2(test_dir / "labels" / f"{stem}.txt", out / "labels" / f"{stem}.txt")
+        rows.append([name, ";".join(sorted(chosen[name])), "manual" if name in manual else "auto"])
+        for t in chosen[name]:
+            per_tag[t].append(str((out / "images" / name).resolve()))
+    if write_csv:
+        with open(out / "hardcase.csv", "w", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerows([["file", "tags", "origin"], *rows])
+    names = dict(enumerate(CLASSES))
+    yaml.safe_dump({"path": str(out.resolve()), "train": "images", "val": "images", "names": names},
+                   open(out / "data.yaml", "w"), sort_keys=False)
+    for t, files in per_tag.items():
+        (out / f"tag_{t}.txt").write_text("\n".join(sorted(files)) + "\n", encoding="utf-8")
+        yaml.safe_dump({"path": str(out.resolve()), "train": f"tag_{t}.txt", "val": f"tag_{t}.txt", "names": names},
+                       open(out / f"data_{t}.yaml", "w"), sort_keys=False)
+
+    counts = Counter(t for ts in chosen.values() for t in ts)
+    print(f"hard-case set: {len(chosen)} images")
+    for t in AUTO_TAGS + MANUAL_TAGS:
+        print(f"  {t:20s} {counts.get(t, 0)}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", default=str(ROOT / "data" / "yolo"))
@@ -158,11 +205,18 @@ def main() -> int:
     ap.add_argument("--dark", type=float, default=70.0, help="mean brightness (0-255) below which low_light")
     ap.add_argument("--min-head-px", type=int, default=28, help="smallest bare head shown on review sheets")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--from-csv", default=None,
+                    help="materialise the files and tags listed in this hardcase.csv instead of selecting again")
     args = ap.parse_args()
 
     test_dir, out = Path(args.data) / "test", Path(args.out)
     if args.review:
         write_review_sheets(test_dir, out / "review", args.min_head_px)
+        return 0
+
+    if args.from_csv:
+        chosen, manual = read_selection(Path(args.from_csv), test_dir)
+        materialise(chosen, manual, test_dir, out, write_csv=False)
         return 0
 
     # 1. automatic tags for every test image
@@ -198,33 +252,7 @@ def main() -> int:
                 break
             chosen[f] = set(tags[f])
 
-    # 4. materialise images, labels, csv, data yamls (whole set + one per tag)
-    for sub in ("images", "labels"):
-        shutil.rmtree(out / sub, ignore_errors=True)
-        (out / sub).mkdir(parents=True)
-    per_tag: dict[str, list[str]] = defaultdict(list)
-    with open(out / "hardcase.csv", "w", newline="", encoding="utf-8") as f:
-        wr = csv.writer(f)
-        wr.writerow(["file", "tags", "origin"])
-        for name in sorted(chosen):
-            shutil.copy2(test_dir / "images" / name, out / "images" / name)
-            stem = Path(name).stem
-            shutil.copy2(test_dir / "labels" / f"{stem}.txt", out / "labels" / f"{stem}.txt")
-            wr.writerow([name, ";".join(sorted(chosen[name])), "manual" if name in manual else "auto"])
-            for t in chosen[name]:
-                per_tag[t].append(str((out / "images" / name).resolve()))
-    names = dict(enumerate(CLASSES))
-    yaml.safe_dump({"path": str(out.resolve()), "train": "images", "val": "images", "names": names},
-                   open(out / "data.yaml", "w"), sort_keys=False)
-    for t, files in per_tag.items():
-        (out / f"tag_{t}.txt").write_text("\n".join(sorted(files)) + "\n", encoding="utf-8")
-        yaml.safe_dump({"path": str(out.resolve()), "train": f"tag_{t}.txt", "val": f"tag_{t}.txt", "names": names},
-                       open(out / f"data_{t}.yaml", "w"), sort_keys=False)
-
-    counts = Counter(t for ts in chosen.values() for t in ts)
-    print(f"hard-case set: {len(chosen)} images")
-    for t in AUTO_TAGS + MANUAL_TAGS:
-        print(f"  {t:20s} {counts.get(t, 0)}")
+    materialise(chosen, manual, test_dir, out)
     available = Counter(t for ts in tags.values() for t in ts)
     print("available in test (auto tags):", dict(available))
     return 0
