@@ -3,3 +3,5 @@
 pytest==9.2.0
 ImageHash==4.3.2
 pyarrow==26.0.1
+onnx==1.23.2
+onnxslim==0.1.99
