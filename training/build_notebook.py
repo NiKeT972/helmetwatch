@@ -119,6 +119,7 @@ DATA = """data_report = kp.prepare_data(cfg, limit=150 if SMOKE else None,
                               pseudo_model="yolo26n.pt" if SMOKE else "yolo26m.pt")
 v = data_report["validation"]
 print("images:", v["images"])
+print("labelled boxes (before person pseudo-labels):")
 for split, counts in v["instances"].items():
     print(f"  {split:5s}", counts)
 print("person boxes added by pseudo-labelling:",
