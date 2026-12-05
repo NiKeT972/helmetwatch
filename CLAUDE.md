@@ -119,3 +119,7 @@ macOS / Linux:
 - Notebook worker metrics are head-centric (each labelled head = one worker); full head-to-body linking is
   evaluated with `core.py` in Phase 6. Kaggle rebuilds the committed hard-case selection (`--from-csv`).
 - The HF upload is skipped in SMOKE mode, so a trial run can never overwrite real weights.
+- CCTV-style check set (user-supplied, AI-generated with Gemini): 59 PNGs = 39 distinct scenes (4 are multi-camera
+  grids). Kept LOCAL in `data/cctv/` (gitignored), never trained on. Phase 6: per-image worker counts / verdicts labelled
+  by eye with model help → "CCTV domain" results in README. Phase 4: demo samples only after the user confirms they are
+  not edits of a real site; blur truck lettering / logos before any image is committed.

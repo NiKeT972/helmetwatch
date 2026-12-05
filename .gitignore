@@ -76,3 +76,6 @@ data/hardcase/labels/
 data/hardcase/review/
 data/hardcase/*.yaml
 data/hardcase/tag_*.txt
+
+# ---- User-supplied CCTV-style check images (local only) ----
+data/cctv/
