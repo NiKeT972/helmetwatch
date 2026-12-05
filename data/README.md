@@ -137,3 +137,34 @@ All 688 bare-head crops of at least 28 px in test, and all 58 "helmet not on a p
   or partly hidden. That is why they became the `odd_pose` tag instead of `helmet_off_head`.
 - Label noise exists. For example `hard_hat_workers__4618` appears to label a blue hard hat as a bare head.
   Test labels are kept as published, so the metrics are comparable with other work on this dataset.
+
+## CCTV-style set (optional, not in git)
+
+Hard Hat Workers is mostly close-up, eye-level photos. Factory cameras look down from high up, with small people,
+blur and compression. To cover that look, the project owner supplied 59 AI-generated (Gemini) images of overhead
+factory and warehouse camera views. They are not photos of a real site, and they are kept out of git.
+
+`scripts/prepare_cctv.py` turns them into a small labelled set:
+
+1. `propose`: groups near-duplicates into 39 scenes, then finds people with a pose model plus an upscaled
+   detector pass for small people. It places a head box from face and shoulder keypoints and writes review sheets.
+2. A person decides every head by eye in `decisions.csv`: `helmet`, `no_helmet`, `ignore` (too small to judge;
+   filled grey so it is neither a positive nor a false negative) or `false`. Four multi-camera grids were dropped.
+   Repeated views of the same camera are grouped, so a group never straddles the split.
+3. `build`: does a seeded group-level split. Training scenes get 8 CCTV-style variants each (blur, low resolution,
+   heavy JPEG, sensor noise, dusk, infrared-style grey, zoom crops). Test scenes are never augmented.
+
+| split | images | person | helmet | no_helmet |
+|-------|-------:|-------:|-------:|----------:|
+| train (19 scenes × 9) | 171 | 513 | 459 | 54 |
+| test (16 scenes) | 16 | 48 | 35 | 13 |
+
+On Kaggle, the zip is attached as a private dataset. Its train part joins the training split, and its test part
+is reported separately (`cctv` in `metrics.json`), so Hard Hat Workers results stay comparable.
+
+Limitations:
+
+- The images are synthetic, and some contain generator artefacts and invented signage.
+- Head boxes come from keypoints and are not hand-drawn.
+- A few very small background workers were left unlabelled.
+- With 13 bare heads, the CCTV test result is an indication, not a precise measurement.
