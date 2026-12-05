@@ -21,7 +21,8 @@ Details, licences and citations: [`data/README.md`](data/README.md).
 its first cell). It trains two YOLO26 sizes at 1280 px, keeps the one that is best at finding bare heads, picks
 per-class confidence thresholds on validation (recall-first for `no_helmet`), evaluates on the test split and every
 hard-case tag (per-class P/R/mAP, confusion matrix, worker-level accuracy, image verdict), and exports `best.pt`,
-`best.onnx`, `class_thresholds.json` and `metrics.json` to the Hugging Face Hub. The same code runs as a 2-minute CPU
+`best.onnx`, `class_thresholds.json` and `metrics.json` to the Hugging Face Hub. An optional CCTV-style set
+(overhead factory views, see [`data/README.md`](data/README.md)) adds training images and its own test score. The same code runs as a 2-minute CPU
 smoke test: `python training/kaggle_pipeline.py --smoke`.
 
 ## Quick start

@@ -29,6 +29,9 @@ Hugging Face token they are uploaded to your Hugging Face account.
    Create new token*, type **Write**, copy it. In Kaggle: *Add-ons → Secrets → Add Secret*, label
    **`HF_TOKEN`**, paste the value, and tick the box that attaches it to this notebook.
    Without a token everything still runs; you then download the `export` folder by hand.
+5. **CCTV-style images** (optional, recommended): *Add Input → Datasets → Your Datasets* →
+   the private dataset you made from `helmetwatch_cctv.zip`. The notebook finds it under `/kaggle/input`,
+   adds its training images and reports its test images separately. Without it, training uses Hard Hat Workers only.
 
 ## Run (about 10-11 hours, no need to keep the browser open)
 
@@ -113,7 +116,8 @@ cfg
 
 DATA_MD = """## 1. Data
 Download (~255 MB) → convert to 3 classes with box checks → near-duplicate grouping → leak-free split →
-person boxes from a COCO model (human labels win) → the committed hard-case selection (56 test images)."""
+person boxes from a COCO model (human labels win) → the committed hard-case selection (56 test images) →
+the CCTV-style set, if attached (its training part joins the train split; its test part is scored on its own)."""
 
 DATA = """data_report = kp.prepare_data(cfg, limit=150 if SMOKE else None,
                               pseudo_model="yolo26n.pt" if SMOKE else "yolo26m.pt")
@@ -124,6 +128,8 @@ for split, counts in v["instances"].items():
     print(f"  {split:5s}", counts)
 print("person boxes added by pseudo-labelling:",
       {s: d["persons_added"] for s, d in data_report["pseudo_persons"]["splits"].items()})
+cctv = data_report.get("cctv")
+print("CCTV-style set:", cctv["counts"] if cctv else "not attached")
 """
 
 TRAIN_MD = """## 2. Train both sizes
@@ -149,7 +155,7 @@ for cls, t in sel["thresholds"].items():
     print(f"  {cls:10s} conf {t['conf']:.3f}  val precision {t['precision']}  val recall {t['recall']}  ({t['rule']})")
 """
 
-EVAL_MD = """## 4. Evaluate on the test split and the hard-case set
+EVAL_MD = """## 4. Evaluate on the test split, the hard-case set and the CCTV-style test images
 Ultralytics metrics (P, R, mAP50, mAP50-95 per class) plus, at the chosen thresholds: confusion matrix,
 worker-level results (each labelled head = one worker) and the image verdict, overall and per hard-case tag."""
 
@@ -158,6 +164,8 @@ cm = results["test"]["at_thresholds"]["all"]["confusion_matrix"]
 print("test confusion matrix (rows = true, columns = predicted):", cm["labels"])
 for label, row in zip(cm["labels"], cm["rows_true_cols_pred"]):
     print(f"  {label:10s}", row)
+if results["cctv"]:
+    print("CCTV-style test, workers:", results["cctv"]["at_thresholds"]["workers"])
 """
 
 EXPORT_MD = """## 5. Export (and upload to Hugging Face if `HF_TOKEN` is set)"""

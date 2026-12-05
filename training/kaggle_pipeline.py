@@ -8,6 +8,11 @@ Steps: prepare data -> train each candidate (auto-resume, OOM batch halving) -> 
 the model with a no_helmet-weighted score -> choose per-class thresholds on val -> evaluate on
 test + hard-case set (per tag) -> export best.pt / best.onnx / class_thresholds.json / metrics.json
 -> optionally upload to the Hugging Face Hub.
+
+Optional extra data: the CCTV-style set built by scripts/prepare_cctv.py (helmetwatch_cctv.zip, attached
+to the notebook as a private Kaggle dataset). Its augmented train part is added to the training split;
+its test part is evaluated on its own ("cctv" in metrics.json), so the Hard Hat Workers numbers stay
+comparable between runs with and without it.
 """
 
 from __future__ import annotations
@@ -51,6 +56,8 @@ class Config:
     runs_dir: Path = Path("runs")
     export_dir: Path = Path("export")
     resume_roots: list[Path] = field(default_factory=lambda: [Path("/kaggle/input")])
+    cctv_roots: list[Path] = field(default_factory=lambda: [Path("/kaggle/input")])  # where to look for the CCTV set
+    cctv_dir: Path | None = None  # CCTV test set goes here (default: next to data_dir)
     candidates: list[Candidate] = field(default_factory=lambda: [
         Candidate("yolo26s", "yolo26s.pt", batch=16, hours=4.5),
         Candidate("yolo26m", "yolo26m.pt", batch=8, hours=5.0),
@@ -134,7 +141,57 @@ def prepare_data(cfg: Config, limit: int | None = None, pseudo_model: str = "yol
     sh(*cmd)
     report = json.loads((cfg.data_dir / "report.json").read_text())
     report["pseudo_persons"] = json.loads((cfg.data_dir / "pseudo_persons.json").read_text())
+    report["cctv"] = add_cctv(cfg)  # after pseudo-labelling: the CCTV set has its own person boxes
     return report
+
+
+CCTV_ZIP = "helmetwatch_cctv*.zip"
+
+
+def find_cctv(roots: list[Path]) -> Path | None:
+    """Folder of the CCTV set (summary.json + train/ + test/), extracting a zip if only that is found."""
+    for root in roots:
+        if not root.exists():
+            continue
+        for summary in sorted(root.rglob("summary.json")):
+            d = summary.parent
+            if (d / "train" / "images").is_dir() and (d / "test" / "images").is_dir():
+                return d
+        for z in sorted(root.rglob(CCTV_ZIP)):
+            import zipfile
+            out = Path("/tmp/helmetwatch_cctv") if root.parts[:3] == ("/", "kaggle", "input") else z.with_suffix("")
+            with zipfile.ZipFile(z) as f:
+                f.extractall(out)
+            return out
+    return None
+
+
+def cctv_test_dir(cfg: Config) -> Path:
+    return cfg.cctv_dir or cfg.data_dir.parent / "cctv_test"
+
+
+def add_cctv(cfg: Config) -> dict | None:
+    """Add the CCTV train images to the training split; set up the CCTV test set for evaluation."""
+    src = find_cctv(cfg.cctv_roots)
+    if src is None:
+        print("CCTV set not attached - training on Hard Hat Workers only")
+        return None
+    summary = json.loads((src / "summary.json").read_text())
+    for sub in ("images", "labels"):
+        dst = cfg.data_dir / "train" / sub
+        dst.mkdir(parents=True, exist_ok=True)
+        for f in sorted((src / "train" / sub).iterdir()):
+            name = f.name if f.name.startswith("cctv_") else "cctv_" + f.name
+            shutil.copy2(f, dst / name)
+    test = cctv_test_dir(cfg)
+    if test.exists():
+        shutil.rmtree(test)
+    shutil.copytree(src / "test", test)
+    (test / "data.yaml").write_text(f"path: {test.resolve()}\ntrain: images\nval: images\n"
+                                    f"names:\n" + "".join(f"  {i}: {c}\n" for i, c in enumerate(ev.CLASSES)))
+    print(f"CCTV set from {src}: +{summary['counts']['train']['images']} training images, "
+          f"{summary['counts']['test']['images']} test images kept apart")
+    return {"source": str(src), **summary}
 
 
 # --------------------------------------------------------------------------- 2. training
@@ -425,7 +482,19 @@ def evaluate(cfg: Config, sel: dict) -> dict:
     for y in sorted(hc_dir.glob("data_*.yaml")):
         tag = y.stem.removeprefix("data_")
         hard["ultralytics"][tag] = strip_curves(validate(cfg, best, y, "val", f"hardcase_{tag}"))
-    return {"test": test, "hardcase": hard, "predictions": preds}
+    return {"test": test, "hardcase": hard, "cctv": evaluate_cctv(cfg, sel), "predictions": preds}
+
+
+def evaluate_cctv(cfg: Config, sel: dict) -> dict | None:
+    """CCTV-style test images (AI-generated factory scenes, labelled by hand), if the set was attached."""
+    d = cctv_test_dir(cfg)
+    if not (d / "data.yaml").exists():
+        return None
+    images = list_images(d / "images")
+    preds = predict(cfg, sel["best"], images)
+    return {"images": len(images),
+            "ultralytics": strip_curves(validate(cfg, sel["best"], d / "data.yaml", "val", "cctv")),
+            "at_thresholds": evaluate_at_thresholds(images, d / "labels", preds, sel["thresholds"])["all"]}
 
 
 def build_metrics(cfg: Config, data_report: dict, trained: dict, sel: dict, results: dict, minutes: float) -> dict:
@@ -440,7 +509,9 @@ def build_metrics(cfg: Config, data_report: dict, trained: dict, sel: dict, resu
         "thresholds": sel["thresholds"],
         "test": results["test"],
         "hardcase": results["hardcase"],
-        "data": {k: data_report.get(k) for k in ("validation", "per_source", "cross_split_duplicates", "pseudo_persons")},
+        "cctv": results.get("cctv"),
+        "data": {k: data_report.get(k) for k in ("validation", "per_source", "cross_split_duplicates", "pseudo_persons",
+                                                  "cctv")},
         "config": {k: (str(v) if isinstance(v, Path) else v) for k, v in asdict(cfg).items() if k != "resume_roots"},
         "environment": environment(),
         "total_minutes": round(minutes, 1),
@@ -495,6 +566,12 @@ def summary_table(metrics: dict) -> str:
               "", "HARD CASES (at thresholds): tag  images  worker-acc  bare-head-recall"]
     for tag, r in metrics["hardcase"]["at_thresholds"].items():
         lines.append(f"  {tag:20s} {r['images']:4d}  {r['workers']['worker_accuracy']}  {r['workers']['no_helmet_worker_recall']}")
+    c = metrics.get("cctv")
+    if c:
+        w = c["at_thresholds"]["workers"]
+        lines += ["", f"CCTV-STYLE TEST ({c['images']} images, at thresholds): workers {w['workers']}, accuracy "
+                      f"{w['worker_accuracy']}, bare-head recall {w['no_helmet_worker_recall']}, "
+                      f"false NO-HELMET alarms {w['false_no_helmet_alarms']}"]
     return "\n".join(lines)
 
 
@@ -507,7 +584,7 @@ def main() -> int:
         raise SystemExit("Full runs are started from training/train_kaggle.ipynb (GPU). Use --smoke here.")
     work = Path(args.work or ROOT / "outputs" / "smoke").resolve()
     cfg = Config(data_dir=work / "yolo", hardcase_dir=work / "hardcase", runs_dir=work / "runs",
-                 export_dir=work / "export", resume_roots=[], imgsz=320, device="cpu", workers=2, smoke=True,
+                 export_dir=work / "export", resume_roots=[], cctv_roots=[ROOT / "data" / "cctv" / "dataset"], imgsz=320, device="cpu", workers=2, smoke=True,
                  candidates=[Candidate("yolo26n", "yolo26n.pt", batch=8, hours=None, epochs=1),
                              Candidate("yolo26s", "yolo26s.pt", batch=8, hours=None, epochs=1)])
     metrics = run_all(cfg, data_limit=150, pseudo_model="yolo26n.pt")
