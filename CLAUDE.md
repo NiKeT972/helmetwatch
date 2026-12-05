@@ -89,7 +89,12 @@ macOS / Linux:
       `scripts/prepare_cctv.py` (CCTV-style set, optional Kaggle input); 39 tests.
       Next: the user returns `export/metrics.json` + `class_thresholds.json`; weights on the HF Hub. Then record the
       metrics in Progress/README and tick Phase 2.
-- [ ] **Phase 3** — `core.py` worker logic + config file + unit tests + CLI `python -m helmetwatch.predict`
+- [x] **Phase 3** — `configs/thresholds.yaml` (every threshold, commented) + `helmetwatch/config.py` (YAML + `.env`;
+      `class_thresholds.json` from the model overrides the per-class confidences); `core.py` (thresholds → head/person
+      dedupe with IoU + containment → strict linking with the top-gap rule against carried helmets → relaxed linking
+      for bare heads only → zoomed second look → status + verdict); `detector.py` (weights from `--weights`,
+      `LOCAL_MODEL_PATH` or the HF Hub; class names mapped by name); CLI `python -m helmetwatch.predict`
+      (exit 0/1/2, `--json`); 55 tests. Built against the smoke weights while the Kaggle run trains.
 - [ ] **Phase 4** — Gradio image app, annotated output, PDF report, sample images with credits, timing shown
 - [ ] **Phase 5** — video/webcam/RTSP with ByteTrack, persistence window, SQLite log, e-mail alerts, dashboard
 - [ ] **Phase 6** — `eval/evaluate.py`: worker-level accuracy on test + hard-case sets, CPU speed benchmark, results in README
@@ -120,6 +125,11 @@ macOS / Linux:
 - Notebook worker metrics are head-centric (each labelled head = one worker); full head-to-body linking is
   evaluated with `core.py` in Phase 6. Kaggle rebuilds the committed hard-case selection (`--from-csv`).
 - The HF upload is skipped in SMOKE mode, so a trial run can never overwrite real weights.
+- Worker logic (Phase 3): a head links to a body when its centre is in the head zone (top 40 %, 15 % above), its top is
+  within 1 head-height of the body top (closes the carried-helmet gap) and its width is 0.12–1.3 × body width. Only
+  *bare* heads get a relaxed second chance (upper 60 %), so uncertainty leans towards a violation. Head-less bodies
+  ≥ 40 px get one zoomed re-check (crop upscaled to 640, thresholds × 0.7); a crop head already linked elsewhere is
+  not reused. Head-less bodies mostly inside a linked worker's body are dropped as duplicates.
 - CCTV-style set (user-supplied, AI-generated with Gemini; the user approved modifying it and training on it):
   59 PNGs = 39 scenes. `scripts/prepare_cctv.py` proposes person boxes (pose model + 2560 px detector pass) and
   keypoint head boxes; heads were decided by eye in `decisions.csv` (helmet / no_helmet / ignore = masked grey /

@@ -25,6 +25,19 @@ hard-case tag (per-class P/R/mAP, confusion matrix, worker-level accuracy, image
 (overhead factory views, see [`data/README.md`](data/README.md)) adds training images and its own test score. The same code runs as a 2-minute CPU
 smoke test: `python training/kaggle_pipeline.py --smoke`.
 
+## Check an image from the command line
+
+```bash
+python -m helmetwatch.predict path/to/image.jpg            # model from HF_MODEL_REPO / LOCAL_MODEL_PATH in .env
+python -m helmetwatch.predict image.jpg --weights best.pt --json
+```
+
+Each worker gets HELMET, NO HELMET or UNKNOWN, and the image gets UNSAFE / CHECK NEEDED / SAFE / NO WORKERS FOUND.
+A helmet only counts when it is on a head: one held at chest height or lying on a shelf is ignored. All decision
+thresholds are in [`configs/thresholds.yaml`](configs/thresholds.yaml); the per-class confidences chosen on validation
+during training (`class_thresholds.json`) are loaded with the model. Exit code 1 means at least one image needs
+attention, so the command also works in scripts.
+
 ## Quick start
 
 Windows: double-click `run.bat`. macOS / Linux: `./run.sh`. Either one creates a virtual environment, installs pinned
