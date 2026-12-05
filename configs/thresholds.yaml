@@ -1,0 +1,39 @@
+# HelmetWatch decision thresholds: every number the worker logic uses, in one place.
+# Values are fractions of a box size unless marked "px". Change them here, not in code.
+# The per-class confidence thresholds below are fallbacks: when the model comes with
+# class_thresholds.json (chosen on the validation split by the training notebook), those win.
+
+model:
+  imgsz: 1280            # inference size; heads in factory footage are tiny, 1280 keeps them detectable
+  conf_floor: 0.05       # the detector reports boxes from this confidence; class thresholds are applied after
+
+class_thresholds:        # fallback per-class confidences (overridden by class_thresholds.json)
+  person: 0.35
+  helmet: 0.40
+  no_helmet: 0.25        # low on purpose: a missed bare head is the costly error
+
+dedupe:
+  head_iou: 0.5          # two head boxes this overlapping are one head (the one strongest vs its threshold wins)
+  head_containment: 0.8  # ...or when this share of the smaller head box lies inside the bigger one
+  person_iou: 0.7        # two person boxes this overlapping are one person
+  person_containment: 0.9  # ...or a person box this much inside a bigger one...
+  person_area_ratio: 0.5   # ...and at least this fraction of its size (a nested duplicate, not a person behind)
+  duplicate_unlinked_person: 0.8  # a head-less person box this much inside a linked worker's box is dropped
+
+linking:                 # when does a head belong to a body?
+  zone_above: 0.15       # head centre may sit this far above the person box (box drawn tight to the shoulders)
+  zone_below: 0.40       # ...and at most this far down the box (upper 40 %)
+  max_top_gap_heads: 1.0 # the head's top must be within 1 head-height of the person's top:
+                         # rejects a helmet carried at chest height even when no other head was found
+  head_width_min: 0.12   # head width relative to person width (rejects specks)
+  head_width_max: 1.3    # ...and relative oversize (rejects a head box much wider than the body)
+  bare_head_relaxed: true  # a bare head that fails the strict rule but sits inside a body's upper 60 %
+                           # is still that person's head (bending, odd pose): err towards the violation
+  relaxed_zone_below: 0.60
+
+second_look:             # a zoomed re-check for bodies left without a head
+  enabled: true
+  min_person_height: 40  # px: smaller people are not re-checked (status UNKNOWN, "too small")
+  crop_expand: 0.5       # crop = head zone widened by this share of the person width on each side
+  imgsz: 640             # the crop is upscaled to this size
+  conf_factor: 0.7       # class thresholds are multiplied by this inside the crop (more sensitive)
