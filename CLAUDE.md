@@ -95,13 +95,12 @@ macOS / Linux:
       for bare heads only → zoomed second look → status + verdict); `detector.py` (weights from `--weights`,
       `LOCAL_MODEL_PATH` or the HF Hub; class names mapped by name); CLI `python -m helmetwatch.predict`
       (exit 0/1/2, `--json`); 55 tests. Built against the smoke weights while the Kaggle run trains.
-- [~] **Phase 4** — done except demo samples: `app.py` Image tab (upload/paste → annotated result, verdict, workers
-      table, time per image, PDF download, raw JSON; model loaded once with a warm-up; errors shown, never a crash
-      page) + About tab; `helmetwatch/draw.py` (status-coloured boxes + verdict banner added above the scene) and
-      `helmetwatch/report.py` (2-page A4 PDF, unique file names, image capped at 1600 px); 61 tests; checked in a
-      headless browser. **Samples:** HHW photos may not be redistributed and open-licence sites are blocked from
-      the cloud session, so `samples/` holds only a README until the user approves blurred versions of their
-      own CCTV-style images (or adds photos they own).
+- [x] **Phase 4** — `app.py` Image tab (upload/paste/sample → annotated result, verdict, workers table, time per image,
+      PDF download, raw JSON; model loaded once with a warm-up; errors shown, never a crash page) + About tab;
+      `helmetwatch/draw.py` (status-coloured boxes + verdict banner added above the scene); `helmetwatch/report.py`
+      (2-page A4 PDF, unique names, image capped at 1600 px); 6 samples = the user's AI-generated CCTV-style test
+      scenes (approved by the user; resized, lettering blurred, generator mark kept; `samples/CREDITS.md`). 61 tests;
+      checked in a headless browser.
 - [ ] **Phase 5** — video/webcam/RTSP with ByteTrack, persistence window, SQLite log, e-mail alerts, dashboard
 - [ ] **Phase 6** — `eval/evaluate.py`: worker-level accuracy on test + hard-case sets, CPU speed benchmark, results in README
 - [ ] **Phase 7** — deploy to HF Spaces, README (badge, screenshots, Mermaid diagram, metrics, limitations, credits),
@@ -145,4 +144,4 @@ macOS / Linux:
   × (1 + 8 CCTV-style variants) = 171 images (459 helmet, 54 no_helmet); test 16 scenes (35 helmet, 13 no_helmet),
   never augmented. Images and `helmetwatch_cctv.zip` stay LOCAL in `data/cctv/` (gitignored); the user uploads the
   zip as a private Kaggle dataset. The pipeline adds CCTV train to the train split and reports CCTV test separately
-  (`metrics.json["cctv"]`). Phase 4: demo samples only after blurring truck lettering / logos.
+  (`metrics.json["cctv"]`). Phase 4: 6 test scenes became demo samples (user confirmed they are fully generated; lettering blurred).
