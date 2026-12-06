@@ -106,6 +106,31 @@ def is_oom(e: BaseException) -> bool:
     return "out of memory" in str(e).lower() or "CUBLAS_STATUS_ALLOC_FAILED" in str(e)
 
 
+def free_gpu() -> None:
+    """Release cached GPU memory (a finished trainer can leave several GB behind)."""
+    import gc
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except ImportError:
+        pass
+
+
+def with_batch_fallback(fn, batch: int, what: str):
+    """Call fn(batch); on a CUDA out-of-memory error free memory and retry with half the batch (down to 1)."""
+    while True:
+        try:
+            return fn(batch)
+        except Exception as e:  # torch.OutOfMemoryError is a RuntimeError subclass; some paths wrap it
+            if not is_oom(e) or batch <= 1:
+                raise
+            batch //= 2
+            print(f"[{what}] out of GPU memory - retrying with batch {batch}", flush=True)
+            free_gpu()
+
+
 def environment() -> dict:
     import torch
     import ultralytics
@@ -265,9 +290,13 @@ def validate(cfg: Config, weights: Path, data_yaml: Path, split: str, name: str)
     """Ultralytics validation: per-class P/R/mAP50/mAP50-95 + the confidence curves."""
     from ultralytics import YOLO
 
-    m = YOLO(str(weights)).val(data=str(data_yaml), split=split, imgsz=cfg.imgsz, batch=8 if not cfg.smoke else 4,
-                               conf=0.001, device=cfg.device, plots=True, project=str((cfg.runs_dir / "eval").resolve()),
-                               name=name, exist_ok=True, verbose=False)
+    free_gpu()
+    model = YOLO(str(weights))
+    m = with_batch_fallback(
+        lambda b: model.val(data=str(data_yaml), split=split, imgsz=cfg.imgsz, batch=b, conf=0.001, device=cfg.device,
+                            plots=True, project=str((cfg.runs_dir / "eval").resolve()), name=name, exist_ok=True,
+                            verbose=False),
+        8 if not cfg.smoke else 4, f"val {name}")
     box, names = m.box, ev.CLASSES
     per_class = {}
     for i, c in enumerate(np.asarray(box.ap_class_index).astype(int)):
@@ -321,11 +350,19 @@ def predict(cfg: Config, weights: Path, images: list[Path]) -> dict[str, ev.Dete
     """Raw predictions (confidence >= eval_conf) for each image, in pixels."""
     from ultralytics import YOLO
 
+    free_gpu()
     model, out = YOLO(str(weights)), {}
-    for r in model.predict([str(p) for p in images], imgsz=cfg.imgsz, conf=cfg.eval_conf, device=cfg.device,
-                           stream=True, verbose=False, batch=8):
-        b = r.boxes
-        out[Path(r.path).name] = ev.Detections(b.xyxy.cpu().numpy(), b.cls.cpu().numpy(), b.conf.cpu().numpy())
+
+    def run(batch: int) -> None:  # resumable: images already predicted are skipped after a retry
+        todo = [str(p) for p in images if p.name not in out]
+        for i in range(0, len(todo), 64):
+            for r in model.predict(todo[i:i + 64], imgsz=cfg.imgsz, conf=cfg.eval_conf, device=cfg.device,
+                                   stream=True, verbose=False, batch=batch):
+                b = r.boxes
+                out[Path(r.path).name] = ev.Detections(b.xyxy.cpu().numpy(), b.cls.cpu().numpy(),
+                                                       b.conf.cpu().numpy())
+
+    with_batch_fallback(run, 4, "predict")
     return out
 
 
@@ -445,6 +482,7 @@ def train_and_validate(cfg: Config) -> dict:
     for cand in cfg.candidates:
         t = time.time()
         best = train_candidate(cfg, cand)
+        free_gpu()
         timing[cand.name] = round((time.time() - t) / 60, 1)
         vals[cand.name] = validate(cfg, best, cfg.data_dir / "data.yaml", "val", f"{cand.name}_val")
         scores[cand.name] = round(candidate_score(cfg, vals[cand.name]), 4)
