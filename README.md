@@ -4,7 +4,7 @@ Per-worker safety-helmet compliance for factory and warehouse camera footage: it
 whether **that worker** is wearing a hard hat, and flags the scene as UNSAFE / CHECK NEEDED / SAFE.
 
 > **Status: work in progress.** The data pipeline (Phase 1) and the training notebook (Phase 2) are done; the model is
-> being trained. The app, video tracking and the live demo follow in the next phases. See [`CLAUDE.md`](CLAUDE.md) for the phase plan and progress.
+> being trained. The app, video tracking and the live demo follow in the next phases.
 
 ## Data so far
 

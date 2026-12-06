@@ -55,7 +55,7 @@ import os
 from pathlib import Path
 
 REPO_URL = "https://github.com/NiKeT972/helmetwatch.git"
-BRANCH = "claude/festive-franklin-n8b9k1"   # change to "main" once the work is merged there
+BRANCH = "main"
 SMOKE = False      # True = 10-minute trial (tiny data, small images, 1 epoch per model) to check the setup
 
 IMGSZ = 1280
