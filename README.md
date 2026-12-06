@@ -25,6 +25,14 @@ hard-case tag (per-class P/R/mAP, confusion matrix, worker-level accuracy, image
 (overhead factory views, see [`data/README.md`](data/README.md)) adds training images and its own test score. The same code runs as a 2-minute CPU
 smoke test: `python training/kaggle_pipeline.py --smoke`.
 
+## The app
+
+`run.bat` (Windows) or `./run.sh` starts it at http://127.0.0.1:7860. **Image tab:** upload or paste a camera image
+and press *Check image*. You get the image with a coloured box per worker (green helmet, red bare head, amber head
+not checkable) under a verdict banner, a table of workers, the processing time, a two-page PDF report and the raw
+JSON. **About tab:** how the decision is made and its limits. The model is downloaded from the Hugging Face repo
+set in `.env` (`HF_MODEL_REPO`), or loaded from `LOCAL_MODEL_PATH`.
+
 ## Check an image from the command line
 
 ```bash

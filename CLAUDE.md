@@ -95,7 +95,13 @@ macOS / Linux:
       for bare heads only → zoomed second look → status + verdict); `detector.py` (weights from `--weights`,
       `LOCAL_MODEL_PATH` or the HF Hub; class names mapped by name); CLI `python -m helmetwatch.predict`
       (exit 0/1/2, `--json`); 55 tests. Built against the smoke weights while the Kaggle run trains.
-- [ ] **Phase 4** — Gradio image app, annotated output, PDF report, sample images with credits, timing shown
+- [~] **Phase 4** — done except demo samples: `app.py` Image tab (upload/paste → annotated result, verdict, workers
+      table, time per image, PDF download, raw JSON; model loaded once with a warm-up; errors shown, never a crash
+      page) + About tab; `helmetwatch/draw.py` (status-coloured boxes + verdict banner added above the scene) and
+      `helmetwatch/report.py` (2-page A4 PDF, unique file names, image capped at 1600 px); 61 tests; checked in a
+      headless browser. **Samples:** HHW photos may not be redistributed and open-licence sites are blocked from
+      the cloud session, so `samples/` holds only a README until the user approves blurred versions of their
+      own CCTV-style images (or adds photos they own).
 - [ ] **Phase 5** — video/webcam/RTSP with ByteTrack, persistence window, SQLite log, e-mail alerts, dashboard
 - [ ] **Phase 6** — `eval/evaluate.py`: worker-level accuracy on test + hard-case sets, CPU speed benchmark, results in README
 - [ ] **Phase 7** — deploy to HF Spaces, README (badge, screenshots, Mermaid diagram, metrics, limitations, credits),
@@ -125,6 +131,8 @@ macOS / Linux:
 - Notebook worker metrics are head-centric (each labelled head = one worker); full head-to-body linking is
   evaluated with `core.py` in Phase 6. Kaggle rebuilds the committed hard-case selection (`--from-csv`).
 - The HF upload is skipped in SMOKE mode, so a trial run can never overwrite real weights.
+- App (Phase 4): one model instance shared by all requests, loaded on the first page load (with a warm-up so
+  the time shown is a normal image, not the first-call graph build). PDFs go to `OUTPUT_DIR/reports/`.
 - Worker logic (Phase 3): a head links to a body when its centre is in the head zone (top 40 %, 15 % above), its top is
   within 1 head-height of the body top (closes the carried-helmet gap) and its width is 0.12–1.3 × body width. Only
   *bare* heads get a relaxed second chance (upper 60 %), so uncertainty leans towards a violation. Head-less bodies
