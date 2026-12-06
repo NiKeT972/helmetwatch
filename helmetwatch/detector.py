@@ -57,7 +57,7 @@ class Detector:
     """One YOLO model (PyTorch .pt or ONNX) whose classes include person / helmet / no_helmet."""
 
     def __init__(self, weights: str | Path | None = None, thresholds: Thresholds | None = None,
-                 device: str | None = None, config: str | Path | None = None):
+                 device: str | None = None, config: str | Path | None = None, warmup: bool = True):
         from ultralytics import YOLO
 
         rt = Runtime.from_env()
@@ -71,6 +71,8 @@ class Detector:
         if not self.class_map:
             raise ValueError(f"{self.weights.name} has none of the classes {CLASSES} (it has {sorted(names.values())})")
         self.missing = [c for c in CLASSES if c not in names.values()]
+        if warmup:  # the first inference builds the graph and is several times slower: do it now, not on a user's image
+            self.detect(np.zeros((64, 64, 3), dtype=np.uint8))
 
     # ------------------------------------------------------------------ raw detection
     def detect(self, image: np.ndarray, imgsz: int | None = None, conf: float | None = None) -> Detections:
