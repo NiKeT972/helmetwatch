@@ -104,7 +104,11 @@ macOS / Linux:
       (2-page A4 PDF, unique names, image capped at 1600 px); 6 samples = the user's AI-generated CCTV-style test
       scenes (approved by the user; resized, lettering blurred, generator mark kept; `samples/CREDITS.md`). 61 tests;
       checked in a headless browser.
-- [ ] **Phase 5** — video/webcam/RTSP with ByteTrack, persistence window, SQLite log, e-mail alerts, dashboard
+- [x] **Phase 5** — `helmetwatch/video.py` (frame sampling, ByteTrack over *workers*, persistence window, `Monitor`
+      with snapshots, WebM writer, latest-frame RTSP reader); `store.py` (SQLite `violations` + `runs`, DEMO rows);
+      `alerts.py` (SMTP, cool-down per camera + worker, max 10 per camera per cool-down, background send);
+      `tracking:` section in `thresholds.yaml`; app tabs Video / Live (browser webcam + server camera/RTSP) /
+      Dashboard; 77 tests; checked in a headless browser with the smoke weights.
 - [ ] **Phase 6** — `eval/evaluate.py`: worker-level accuracy on test + hard-case sets, CPU speed benchmark, results in README
 - [ ] **Phase 7** — deploy to HF Spaces, README (badge, screenshots, Mermaid diagram, metrics, limitations, credits),
       repo description/topics, resume bullets + 60-second pitch
@@ -140,6 +144,12 @@ macOS / Linux:
   *bare* heads get a relaxed second chance (upper 60 %), so uncertainty leans towards a violation. Head-less bodies
   ≥ 40 px get one zoomed re-check (crop upscaled to 640, thresholds × 0.7); a crop head already linked elsewhere is
   not reused. Head-less bodies mostly inside a linked worker's body are dropped as duplicates.
+- Video (Phase 5): the tracker runs on the rule layer's *workers*, not raw boxes, so a worker's status can change
+  without breaking its ID; head-only workers are tracked by an estimated body box below the head. Violation =
+  NO HELMET continuous for `VIOLATION_SECONDS` (a HELMET frame resets, UNKNOWN frames neither extend nor reset,
+  gaps > 1 s split episodes); one log row per track. Tracks seen on < 2 sampled frames are not counted. Second look
+  is off for video (CPU cost). Output video is WebM/VP8 (OpenCV pip wheels cannot write H.264; browsers play VP8).
+  Stream URLs are stored with credentials masked.
 - CCTV-style set (user-supplied, AI-generated with Gemini; the user approved modifying it and training on it):
   59 PNGs = 39 scenes. `scripts/prepare_cctv.py` proposes person boxes (pose model + 2560 px detector pass) and
   keypoint head boxes; heads were decided by eye in `decisions.csv` (helmet / no_helmet / ignore = masked grey /

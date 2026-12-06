@@ -30,7 +30,19 @@ smoke test: `python training/kaggle_pipeline.py --smoke`.
 `run.bat` (Windows) or `./run.sh` starts it at http://127.0.0.1:7860. **Image tab:** upload or paste a camera image
 and press *Check image*. You get the image with a coloured box per worker (green helmet, red bare head, amber head
 not checkable) under a verdict banner, a table of workers, the processing time, a two-page PDF report and the raw
-JSON. **About tab:** how the decision is made and its limits. The model is downloaded from the Hugging Face repo
+JSON.
+
+**Video tab:** upload a clip. Frames are sampled (`SAMPLE_FPS`, default 5 per second), each one is checked like an
+image, and the workers are tracked with ByteTrack so each one keeps an ID and is **counted once**. A worker becomes a
+**violation** only after NO HELMET has lasted `VIOLATION_SECONDS` (default 2 s) with no helmet frame in between, and
+each worker is logged at most once, with an annotated snapshot. You get the annotated video (WebM), one row per
+worker and the violations. **Live tab:** the browser webcam, or a USB webcam / RTSP camera opened by the
+computer running the app (`CAMERA_SOURCE` in `.env`, so a stream password never sits in code or in the UI).
+**Dashboard tab:** charts and tables from the SQLite log (`DB_PATH`): violations per day, per camera and per hour,
+compliance rate and the latest snapshots. On first start an empty log is filled with made-up rows marked
+**DEMO** (cameras `demo-…`) so the charts are not blank; untick *Show demo rows* or press *Delete demo rows*.
+Optional **e-mail alerts** (`ALERTS_ENABLED=1`, a Gmail App Password in `.env`) attach the snapshot and wait
+`ALERT_COOLDOWN_SECONDS` before alerting again for the same camera and worker. **About tab:** how the decision is made and its limits. The model is downloaded from the Hugging Face repo
 set in `.env` (`HF_MODEL_REPO`), or loaded from `LOCAL_MODEL_PATH`.
 
 ## Check an image from the command line
