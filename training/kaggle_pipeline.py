@@ -354,15 +354,17 @@ def predict(cfg: Config, weights: Path, images: list[Path]) -> dict[str, ev.Dete
     model, out = YOLO(str(weights)), {}
 
     def run(batch: int) -> None:  # resumable: images already predicted are skipped after a retry
+        # Ultralytics treats a list of paths as ONE batch whatever `batch` says (the first Kaggle run tried to put
+        # all 1,056 test images on the GPU at once: 19 GiB), so hand it exactly `batch` paths per call
         todo = [str(p) for p in images if p.name not in out]
-        for i in range(0, len(todo), 64):
-            for r in model.predict(todo[i:i + 64], imgsz=cfg.imgsz, conf=cfg.eval_conf, device=cfg.device,
+        for i in range(0, len(todo), batch):
+            for r in model.predict(todo[i:i + batch], imgsz=cfg.imgsz, conf=cfg.eval_conf, device=cfg.device,
                                    stream=True, verbose=False, batch=batch):
                 b = r.boxes
                 out[Path(r.path).name] = ev.Detections(b.xyxy.cpu().numpy(), b.cls.cpu().numpy(),
                                                        b.conf.cpu().numpy())
 
-    with_batch_fallback(run, 4, "predict")
+    with_batch_fallback(run, 8, "predict")
     return out
 
 
