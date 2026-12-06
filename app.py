@@ -60,8 +60,7 @@ def get_detector():
 def model_status() -> str:
     det, err = get_detector()
     if det is None:
-        return ("**Model not loaded.** " + (err or "") + "\n\nSet `HF_MODEL_REPO` (or `LOCAL_MODEL_PATH`) in `.env`, "
-                "see `.env.example`, then restart the app.")
+        return "**Model not loaded.** " + (err or "") + " Restart the app after changing `.env`."
     t = det.thresholds
     note = f" (no {', '.join(det.missing)} class)" if det.missing else ""
     return (f"Model `{det.weights.name}`{note} · input {t.model.imgsz} px · thresholds from {t.source}: "
