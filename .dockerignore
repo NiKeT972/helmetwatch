@@ -1,0 +1,10 @@
+.git
+.venv
+.env*
+_reference
+outputs
+runs
+data
+**/__pycache__
+**/*.pt
+**/*.onnx

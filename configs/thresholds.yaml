@@ -37,3 +37,10 @@ second_look:             # a zoomed re-check for bodies left without a head
   crop_expand: 0.5       # crop = head zone widened by this share of the person width on each side
   imgsz: 640             # the crop is upscaled to this size
   conf_factor: 0.7       # class thresholds are multiplied by this inside the crop (more sensitive)
+
+tracking:                # video / live only (Phase 5); timing settings SAMPLE_FPS / VIOLATION_SECONDS live in .env
+  second_look: false     # zoomed re-checks on every frame are too slow on CPU; the tracker bridges short gaps
+  keep_lost_seconds: 3.0 # a worker who disappears (occluded, walks behind a machine) keeps their ID this long
+  match_iou: 0.2         # minimum box overlap to continue a track (ByteTrack match_thresh = 1 - this)
+  min_frames: 2          # a track seen on fewer sampled frames is flicker, not a worker (not counted)
+  max_gap_seconds: 1.0   # NO HELMET frames further apart than this do not form one continuous episode

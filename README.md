@@ -1,10 +1,18 @@
+---
+title: HelmetWatch
+sdk: docker
+app_port: 7860
+license: agpl-3.0
+---
+
 # HelmetWatch
 
 Per-worker safety-helmet compliance for factory and warehouse camera footage: it detects every worker, decides
 whether **that worker** is wearing a hard hat, and flags the scene as UNSAFE / CHECK NEEDED / SAFE.
 
-> **Status: work in progress.** The data pipeline (Phase 1) and the training notebook (Phase 2) are done; the model is
-> being trained. The app, video tracking and the live demo follow in the next phases.
+> **Model status:** the first Kaggle run completed model training and validation, then ran out of GPU memory
+> during test prediction. The notebook now predicts in bounded batches and retries smaller batches on GPU memory
+> errors. Final exports and held-out evaluation are pending verification.
 
 ## Data so far
 
@@ -33,6 +41,16 @@ not checkable) under a verdict banner, a table of workers, the processing time, 
 JSON. **About tab:** how the decision is made and its limits. The model is downloaded from the Hugging Face repo
 set in `.env` (`HF_MODEL_REPO`), or loaded from `LOCAL_MODEL_PATH`.
 
+**Video** tracks workers with ByteTrack. An ID is counted once while the tracker retains it. A violation is confirmed
+after consecutive sampled bare-head observations span the configured persistence window (default 2 s).
+A helmet, an unclear head, or a missed frame interrupts the timer. Each track produces at most one violation.
+A worker can receive a new ID after leaving view or if the tracker loses them.
+
+**Live** handles a browser webcam or a camera connected to the app host, including RTSP.
+**Dashboard** shows SQLite run totals, violations by day, hour and camera, and recent snapshots. Compliance is
+the helmeted share of workers with a decided status. An empty dashboard can start with labelled sample data.
+Optional SMTP email alerts are off by default. See [the environment template](.env.example) for local settings.
+
 ## Check an image from the command line
 
 ```bash
@@ -59,6 +77,35 @@ python scripts/download_data.py
 python scripts/prepare_data.py
 python -m pytest
 ```
+
+## Worker-level evaluation
+
+Prepare the held-out test split using [the data guide](data/README.md), then run:
+
+```bash
+python eval/evaluate.py --weights path/to/best.onnx
+```
+
+Place the matching `class_thresholds.json` next to the weights. The report goes to
+`outputs/worker_metrics.json`. It matches labelled heads one-to-one against the workers produced by the
+app, reports worker accuracy, bare-head recall and verdict agreement for the test set and each hard-case
+tag, and measures median and 95th-percentile CPU analysis latency after model warm-up. It reports the loaded
+thresholds and the model input size. Image decoding and report generation are outside that latency measurement.
+The dataset has sparse person labels and no explicit unclear-head labels, so there is no UNKNOWN accuracy score.
+The image verdict comparison uses labelled heads and can disagree with the app when additional workers are unclear.
+
+| Check | Result |
+| --- | --- |
+| Kaggle validation, selected YOLO26s | Bare-head precision 0.941, recall 0.900 and mAP50–95 0.663 (first run notes) |
+| Held-out worker accuracy and CPU latency | Pending the trained export and full evaluation |
+
+## Hosted demo
+
+Deploy this repository as a Hugging Face Docker Space on port 7860. Set `HF_MODEL_REPO` to the model
+repository and, for a private model, add `HF_TOKEN` as a Space secret. The demo accepts image and video uploads
+when weights are configured. Its shared dashboard contains labelled sample data and upload results are kept
+out of that dashboard. Live cameras and email alerts are available locally. Free CPU Spaces can sleep and their
+temporary files can reset. The dashboard can be explored while the model is unavailable.
 
 ## Licence
 

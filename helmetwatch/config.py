@@ -53,6 +53,15 @@ class SecondLookCfg:
 
 
 @dataclass
+class TrackingCfg:
+    second_look: bool = False
+    keep_lost_seconds: float = 3.0
+    match_iou: float = 0.2
+    min_frames: int = 2
+    max_gap_seconds: float = 1.0
+
+
+@dataclass
 class Thresholds:
     model: ModelCfg = field(default_factory=ModelCfg)
     class_thresholds: dict[str, float] = field(
@@ -60,6 +69,7 @@ class Thresholds:
     dedupe: DedupeCfg = field(default_factory=DedupeCfg)
     linking: LinkCfg = field(default_factory=LinkCfg)
     second_look: SecondLookCfg = field(default_factory=SecondLookCfg)
+    tracking: TrackingCfg = field(default_factory=TrackingCfg)
     source: str = "defaults"  # where class_thresholds came from (for the UI / report)
 
     def to_dict(self) -> dict:
@@ -135,3 +145,33 @@ class Runtime:
         return cls(hf_model_repo=repo, hf_model_file=e("HF_MODEL_FILE", "best.onnx").strip() or "best.onnx",
                    local_model_path=e("LOCAL_MODEL_PATH", "").strip(), hf_token=e("HF_TOKEN", "").strip(),
                    device=e("DEVICE", "cpu").strip() or "cpu", output_dir=out if out.is_absolute() else ROOT / out)
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, "") or default)
+    except ValueError:
+        return default
+
+
+@dataclass
+class VideoSettings:
+    """Video / live / log options from environment variables (see .env.example)."""
+    db_path: Path = ROOT / "outputs" / "helmetwatch.db"
+    sample_fps: float = 5.0
+    violation_seconds: float = 2.0
+    camera_source: str = "0"
+    camera_name: str = "camera-1"
+    seed_demo_data: bool = True
+
+    @classmethod
+    def from_env(cls) -> "VideoSettings":
+        Runtime.from_env()  # loads .env
+        e = os.environ.get
+        db = Path(e("DB_PATH", "") or ROOT / "outputs" / "helmetwatch.db")
+        return cls(db_path=db if db.is_absolute() else ROOT / db,
+                   sample_fps=min(30.0, max(0.2, _env_float("SAMPLE_FPS", 5.0))),
+                   violation_seconds=max(0.0, _env_float("VIOLATION_SECONDS", 2.0)),
+                   camera_source=e("CAMERA_SOURCE", "0").strip() or "0",
+                   camera_name=e("CAMERA_NAME", "camera-1").strip() or "camera-1",
+                   seed_demo_data=e("SEED_DEMO_DATA", "1").strip().lower() in {"1", "true", "yes", "on"})

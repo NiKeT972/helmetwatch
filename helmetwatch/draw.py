@@ -31,9 +31,10 @@ def _label(d: ImageDraw.ImageDraw, xy, text: str, colour, font, img_w: int) -> N
     d.text((x + 3 - l, y + 2 - t), text, fill="white", font=font)
 
 
-def annotate(image: np.ndarray, a: Analysis, show_conf: bool = True) -> np.ndarray:
+def annotate(image: np.ndarray, a: Analysis, show_conf: bool = True, labels: list[str] | None = None,
+             banner: str | None = None) -> np.ndarray:
     """Return a new RGB image: worker boxes + labels and a verdict banner (the image is extended upwards,
-    so nothing in the scene is covered)."""
+    so nothing in the scene is covered). ``labels`` / ``banner`` replace the default texts (video)."""
     im = Image.fromarray(image).convert("RGB")
     W, H = im.size
     scale = max(W, H) / 1000
@@ -43,7 +44,7 @@ def annotate(image: np.ndarray, a: Analysis, show_conf: bool = True) -> np.ndarr
 
     for b in a.loose_helmets:  # helmets not on a head: thin grey, so a reviewer sees they were considered
         d.rectangle(tuple(b), outline=LOOSE_COLOUR, width=max(1, lw // 2))
-    for w in a.workers:
+    for i, w in enumerate(a.workers):
         c = STATUS_COLOURS[w.status]
         if w.person_box is not None:
             d.rectangle(tuple(w.person_box), outline=c, width=lw)
@@ -52,12 +53,14 @@ def annotate(image: np.ndarray, a: Analysis, show_conf: bool = True) -> np.ndarr
         text = f"#{w.id} {w.status}"
         if show_conf and w.head_conf is not None:
             text += f" {w.head_conf:.2f}"
+        if labels is not None:
+            text = labels[i]
         top = w.person_box if w.person_box is not None else w.head_box
         _label(d, (top[0], top[1]), text, c, font, W)
 
     banner_font = _font(max(16, round(26 * scale)))
     c = a.counts
-    text = (f"{a.verdict}   |   workers {len(a.workers)}:  {c['HELMET']} helmet,  {c['NO HELMET']} no helmet,  "
+    text = banner or (f"{a.verdict}   |   workers {len(a.workers)}:  {c['HELMET']} helmet,  {c['NO HELMET']} no helmet,  "
             f"{c['UNKNOWN']} unknown")
     l, t, r, b = ImageDraw.Draw(im).textbbox((0, 0), text, font=banner_font)
     bh = (b - t) + 2 * max(6, round(10 * scale))

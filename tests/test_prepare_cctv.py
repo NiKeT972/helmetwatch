@@ -101,3 +101,19 @@ def test_pipeline_adds_cctv_train_and_keeps_test_apart(tmp_path):
     test = kp.cctv_test_dir(cfg)
     assert (test / "labels" / "cctv_01_test.txt").exists() and "no_helmet" in (test / "data.yaml").read_text()
     assert kp.add_cctv(kp.Config(data_dir=tmp_path / "y2", cctv_roots=[tmp_path / "none"])) is None
+
+
+def test_batch_fallback_halves_on_oom_and_reraises_other_errors():
+    seen = []
+
+    def fn(b):
+        seen.append(b)
+        if b > 2:
+            raise RuntimeError("CUDA out of memory. Tried to allocate 19.36 GiB")
+        return b
+
+    assert kp.with_batch_fallback(fn, 8, "test") == 2 and seen == [8, 4, 2]
+    with pytest.raises(ValueError):
+        kp.with_batch_fallback(lambda b: (_ for _ in ()).throw(ValueError("other")), 8, "test")
+    with pytest.raises(RuntimeError):
+        kp.with_batch_fallback(lambda b: (_ for _ in ()).throw(RuntimeError("out of memory")), 1, "test")

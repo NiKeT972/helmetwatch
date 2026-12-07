@@ -14,7 +14,8 @@ T = Thresholds()
 
 def _analysis():
     a = np.array([(PERSON, 20, 40, 60, 160, 0.9), (HELMET, 32, 40, 48, 56, 0.8),
-                  (PERSON, 120, 40, 160, 160, 0.9), (NO_HELMET, 132, 41, 148, 57, 0.7)], dtype=float)
+                  (PERSON, 120, 40, 160, 160, 0.9), (NO_HELMET, 132, 41, 148, 57, 0.7),
+                  (PERSON, 200, 40, 240, 160, 0.9)], dtype=float)
     return core.analyse(Detections(a[:, 1:5], a[:, 0], a[:, 5]), T)
 
 
@@ -73,7 +74,7 @@ def test_check_image_returns_everything(app_mod, tmp_path):
     rgba = np.full((200, 300, 4), 255, np.uint8)
     drawn, md, table, pdf, payload = app_mod.check_image(rgba, True, True)
     assert drawn.shape[1] == 300 and "UNSAFE" in md and "0.01 s" in md
-    assert list(table["status"]) == ["HELMET", "NO HELMET"]
+    assert list(table["status"]) == ["HELMET", "NO HELMET", "UNKNOWN"]
     assert pdf.endswith(".pdf") and str(tmp_path) in pdf
     assert payload["verdict"] == "UNSAFE"
     assert app_mod.check_image(rgba, True, False)[3] is None   # no PDF when switched off
