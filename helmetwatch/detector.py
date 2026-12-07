@@ -58,10 +58,10 @@ class Detector:
 
     def __init__(self, weights: str | Path | None = None, thresholds: Thresholds | None = None,
                  device: str | None = None, config: str | Path | None = None, warmup: bool = True):
-        from ultralytics import YOLO
-
         rt = Runtime.from_env()
         self.weights, ct_json = resolve_weights(weights, rt)
+        from ultralytics import YOLO
+
         self.thresholds = thresholds or load_thresholds(config, ct_json)
         self.device = device or rt.device
         self.model = YOLO(str(self.weights), task="detect")

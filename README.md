@@ -101,11 +101,13 @@ The image verdict comparison uses labelled heads and can disagree with the app w
 
 ## Hosted demo
 
-Deploy this repository as a Hugging Face Docker Space on port 7860. Set `HF_MODEL_REPO` to the model
-repository and, for a private model, add `HF_TOKEN` as a Space secret. The demo accepts image and video uploads
-when weights are configured. Its shared dashboard contains labelled sample data and upload results are kept
-out of that dashboard. Live cameras and email alerts are available locally. Free CPU Spaces can sleep and their
-temporary files can reset. The dashboard can be explored while the model is unavailable.
+Use the included Dockerfile on port 7860 with a Docker-capable host. Hugging Face Docker Spaces require an
+account eligible to create compute Spaces. HelmetWatch uses CPU inference.
+
+Set `HF_MODEL_REPO` to the model repository and, for a private model, add `HF_TOKEN` as a Space secret.
+The demo accepts image and video uploads when weights are configured. Its shared dashboard contains labelled
+sample data and upload results are kept out of that dashboard. Live cameras and email alerts are available locally.
+Free hosts can sleep and their temporary files can reset. The dashboard can be explored while the model is unavailable.
 
 ## Licence
 
