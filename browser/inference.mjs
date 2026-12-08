@@ -1,4 +1,4 @@
-import { analyse, decode } from "./logic.mjs";
+import { analyse, decode, recheckUnclear } from "./logic.mjs";
 
 const ortDirectory = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
 const modelDirectory =
@@ -26,36 +26,51 @@ async function load() {
   return { ort, session, thresholds };
 }
 
-self.onmessage = async ({ data: bitmap }) => {
+async function detect({ ort, session }, bitmap, x, y, width, height) {
+  const gain = Math.min(size / width, size / height);
+  const scaledWidth = Math.round(width * gain), scaledHeight = Math.round(height * gain);
+  const left = Math.floor((size - scaledWidth) / 2), top = Math.floor((size - scaledHeight) / 2);
+  ctx.fillStyle = "rgb(114,114,114)";
+  ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(bitmap, x, y, width, height, left, top, scaledWidth, scaledHeight);
+  const pixels = ctx.getImageData(0, 0, size, size).data;
+  const plane = size * size, tensor = new Float32Array(3 * plane);
+  for (let i = 0; i < plane; i++) {
+    tensor[i] = pixels[4 * i] / 255;
+    tensor[plane + i] = pixels[4 * i + 1] / 255;
+    tensor[2 * plane + i] = pixels[4 * i + 2] / 255;
+  }
+  const input = new ort.Tensor("float32", tensor, [1, 3, size, size]);
+  try {
+    const result = await session.run({ [session.inputNames[0]]: input });
+    const output = result[session.outputNames[0]];
+    try {
+      return decode(output, width, height, gain, left, top).map(detection => ({
+        ...detection,
+        box: detection.box.map((coordinate, i) => coordinate + (i % 2 ? y : x))
+      }));
+    } finally {
+      output.dispose();
+    }
+  } finally {
+    input.dispose();
+  }
+}
+
+self.onmessage = async ({ data: { bitmap, secondLook } }) => {
   try {
     loading ??= load().catch(error => {
       loading = undefined;
       throw error;
     });
-    const { ort, session, thresholds } = await loading;
+    const model = await loading;
     const { width, height } = bitmap;
-    const gain = Math.min(size / width, size / height);
-    const scaledWidth = Math.round(width * gain), scaledHeight = Math.round(height * gain);
-    const left = Math.floor((size - scaledWidth) / 2), top = Math.floor((size - scaledHeight) / 2);
-    ctx.fillStyle = "rgb(114,114,114)";
-    ctx.fillRect(0, 0, size, size);
-    ctx.drawImage(bitmap, left, top, scaledWidth, scaledHeight);
-    const pixels = ctx.getImageData(0, 0, size, size).data;
-    const plane = size * size, tensor = new Float32Array(3 * plane);
-    for (let i = 0; i < plane; i++) {
-      tensor[i] = pixels[4 * i] / 255;
-      tensor[plane + i] = pixels[4 * i + 1] / 255;
-      tensor[2 * plane + i] = pixels[4 * i + 2] / 255;
+    const workers = analyse(await detect(model, bitmap, 0, 0, width, height), model.thresholds);
+    if (secondLook) {
+      await recheckUnclear(workers, model.thresholds, width, height,
+        (x, y, w, h) => detect(model, bitmap, x, y, w, h));
     }
-    const input = new ort.Tensor("float32", tensor, [1, 3, size, size]);
-    const result = await session.run({ [session.inputNames[0]]: input });
-    const output = result[session.outputNames[0]];
-    try {
-      self.postMessage({ workers: analyse(decode(output, width, height, gain, left, top), thresholds) });
-    } finally {
-      input.dispose();
-      output.dispose();
-    }
+    self.postMessage({ workers });
   } catch (error) {
     self.postMessage({ error: error?.message || String(error) });
   } finally {

@@ -134,8 +134,9 @@ The first check downloads roughly 39 MB of weights. Use a current desktop browse
 
 The browser demo applies the published class thresholds to individual frames, samples video at 2 FPS, and
 associates worker boxes by overlap. Its dashboard keeps up to 100 completed clip summaries in that browser.
-The desktop app provides ByteTrack, a zoomed image re-check, downloadable annotated videos, live cameras,
-and email alerts. Browser checks use a single pass and may handle occlusions differently.
+For photos, **Recheck unclear heads** runs the detector on zoomed crops for up to three unclear workers.
+This optional check takes longer and can miss workers the first pass did not detect. Video uses a single
+pass per frame. The desktop app provides ByteTrack, downloadable annotated videos, live cameras, and email alerts.
 
 To run the static demo locally, use `python -m http.server 8765 --directory browser` and open
 `http://127.0.0.1:8765`. Run `node --test tests/browser_logic.test.mjs` for the browser decision and timing checks.

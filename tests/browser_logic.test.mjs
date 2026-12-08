@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyse, ClipTracker, STATUS } from "../browser/logic.mjs";
+import { analyse, ClipTracker, recheckUnclear, STATUS } from "../browser/logic.mjs";
 
 const box = [0, 10, 50, 110];
 const bare = { box, status: STATUS.bare };
@@ -40,4 +40,25 @@ test("missing, unclear and helmet observations break persistence without duplica
     assert.deepEqual(tracker.events, [{ worker: 1, time: 3.5, duration: 2 }]);
     assert.equal(tracker.results().length, 1);
   }
+});
+
+test("the crop recheck can classify an unclear worker without changing their ID", async () => {
+  const workers = [{ id: 7, box, status: STATUS.unknown }];
+  await recheckUnclear(workers, [0.379, 0.357, 0.563], 120, 120, async (x, y, w, h) => {
+    assert.deepEqual([x, y, w, h], [0, 0, 75, 70]);
+    return [{ box: [15, 13, 35, 35], label: 2, score: 0.50 }];
+  });
+  assert.deepEqual(workers[0], {
+    id: 7, box, head: [15, 13, 35, 35], score: 0.50, status: STATUS.bare, rechecked: true
+  });
+});
+
+test("rechecking never assigns a previously linked head to an unclear worker", async () => {
+  const head = [15, 13, 35, 35];
+  const workers = [{ id: 1, box, status: STATUS.unknown },
+    { id: 2, box: [5, 10, 55, 110], head, status: STATUS.helmet }];
+  await recheckUnclear(workers, [0.379, 0.357, 0.563], 120, 120,
+    async () => [{ box: head, label: 2, score: 0.9 }]);
+  assert.equal(workers[0].status, STATUS.unknown);
+  assert.equal(workers[1].status, STATUS.helmet);
 });

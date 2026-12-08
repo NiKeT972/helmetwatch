@@ -51,14 +51,18 @@ function linkCost(h, p, relaxed) {
   return Math.hypot(x - (x1 + x2) / 2, y - y1 - hh / 2) / Math.max(width, 1e-6);
 }
 
+function dedupeHeads(heads, thresholds) {
+  return suppress(heads, d => d.score / thresholds[d.label],
+    (a, b) => iou(a.box, b.box) >= 0.5 || Math.max(contained(a.box, b.box), contained(b.box, a.box)) >= 0.8);
+}
+
 export function analyse(detections, thresholds) {
   const kept = detections.filter(d => d.score >= thresholds[d.label] && area(d.box));
   const persons = suppress(kept.filter(d => d.label === 0), d => d.score, (a, b) => {
     const [small, big] = area(a.box) < area(b.box) ? [a.box, b.box] : [b.box, a.box];
     return iou(small, big) >= 0.7 || (area(small) >= 0.5 * area(big) && contained(small, big) >= 0.9);
   });
-  const heads = suppress(kept.filter(d => d.label !== 0), d => d.score / thresholds[d.label],
-    (a, b) => iou(a.box, b.box) >= 0.5 || Math.max(contained(a.box, b.box), contained(b.box, a.box)) >= 0.8);
+  const heads = dedupeHeads(kept.filter(d => d.label !== 0), thresholds);
   const linked = new Map();
   const usedHeads = new Set();
   for (const relaxed of [false, true]) {
@@ -92,6 +96,39 @@ export function analyse(detections, thresholds) {
   }
   return workers.sort((a, b) => (a.box ?? a.head)[0] - (b.box ?? b.head)[0])
     .map((worker, i) => ({ ...worker, id: i + 1 }));
+}
+
+export async function recheckUnclear(workers, thresholds, width, height, detectCrop) {
+  const relaxedThresholds = thresholds.map(threshold => threshold * 0.7);
+  const taken = workers.flatMap(worker => worker.head ? [worker.head] : []);
+  const candidates = workers.filter(worker => worker.status === STATUS.unknown &&
+    worker.box[3] - worker.box[1] >= 40).sort((a, b) => area(b.box) - area(a.box)).slice(0, 3);
+  for (const worker of candidates) {
+    const [x1, y1, x2, y2] = worker.box, w = x2 - x1, h = y2 - y1;
+    const left = Math.max(0, Math.floor(x1 - w * 0.5));
+    const right = Math.min(width, Math.floor(x2 + w * 0.5));
+    const top = Math.max(0, Math.floor(y1 - h * 0.25));
+    const bottom = Math.min(height, Math.floor(y1 + h * 0.6));
+    if (right - left < 4 || bottom - top < 4) continue;
+    const detections = await detectCrop(left, top, right - left, bottom - top);
+    const possible = detections.filter(d => d.label !== 0 && d.score >= relaxedThresholds[d.label] &&
+      area(d.box) > 0 && taken.every(head => iou(head, d.box) < 0.3));
+    const heads = dedupeHeads(possible, relaxedThresholds);
+    for (const relaxed of [false, true]) {
+      const matches = heads.filter(d => !relaxed || d.label === 2)
+        .map(head => ({ head, cost: linkCost(head.box, worker.box, relaxed) }))
+        .filter(match => Number.isFinite(match.cost)).sort((a, b) => a.cost - b.cost);
+      if (!matches.length) continue;
+      const { head } = matches[0];
+      worker.head = head.box;
+      worker.score = head.score;
+      worker.status = head.label === 2 ? STATUS.bare : STATUS.helmet;
+      worker.rechecked = true;
+      taken.push(head.box);
+      break;
+    }
+  }
+  return workers;
 }
 
 export function summarize(workers) {

@@ -75,6 +75,8 @@ function mode() {
   const video = isVideo(input.files[0]);
   options.hidden = !video;
   options.disabled = !video || Boolean(controller);
+  byId("photo-options").hidden = video || !input.files.length;
+  byId("second-look").disabled = Boolean(controller);
 }
 
 function mediaEvent(element, event, start, signal) {
@@ -102,7 +104,7 @@ function mediaEvent(element, event, start, signal) {
   });
 }
 
-async function infer(source, signal) {
+async function infer(source, signal, secondLook = false) {
   signal.throwIfAborted();
   const bitmap = await createImageBitmap(source);
   if (signal.aborted) {
@@ -134,7 +136,7 @@ async function infer(source, signal) {
     worker.addEventListener("error", crash);
     signal.addEventListener("abort", abort, { once: true });
     try {
-      worker.postMessage(bitmap, [bitmap]);
+      worker.postMessage({ bitmap, secondLook }, [bitmap]);
     } catch (error) {
       bitmap.close();
       stop(error);
@@ -186,7 +188,8 @@ function showResults(workers, clip) {
   byId("detail-heading").textContent = clip ? "Violation confirmed at" : "Head confidence";
   tableRows("workers", workers.map(worker => [worker.id, worker.status, clip ?
     (worker.violation === null ? "—" : `${worker.violation.toFixed(1)} s`) :
-    (worker.score === undefined ? "—" : `${Math.round(worker.score * 100)}%`)]), 3, "No workers detected.");
+    (worker.score === undefined ? "—" :
+      `${Math.round(worker.score * 100)}%${worker.rechecked ? " (rechecked)" : ""}`)]), 3, "No workers detected.");
   byId("results").hidden = false;
   return counts;
 }
@@ -194,7 +197,7 @@ function showResults(workers, clip) {
 async function checkPhoto(url, signal) {
   const image = new Image();
   await mediaEvent(image, "load", () => { image.src = url; }, signal);
-  const workers = await infer(image, signal);
+  const workers = await infer(image, signal, byId("second-look").checked);
   draw(image, workers);
   showResults(workers, false);
 }

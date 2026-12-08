@@ -34,6 +34,8 @@ h2 { font-size: 1.35rem; letter-spacing: -.035em; }
 .file-label { display: block; margin: 1.2rem 0 .55rem; font-weight: 650; }
 input[type=file] { width: 100%; max-width: 100%; padding: .35rem; border: 1px solid var(--line); border-radius: 7px; font-size: .85rem; }
 input::file-selector-button { padding: .48rem .60rem; border: 0; border-radius: 4px; background: #e0ebe0; color: var(--ink); margin-right: .55rem; }
+.photo-options { display: flex; align-items: baseline; gap: .4rem; margin-top: .85rem; font-size: .85rem; }
+.photo-options input { accent-color: var(--green); }
 fieldset { margin: 1rem 0 0; border: 1px solid var(--line); border-radius: 7px; padding: .6rem .8rem .7rem; }
 fieldset label { display: block; font-size: .85rem; margin: .55rem 0 .3rem; }
 fieldset p, .privacy { font-size: .84rem; }
