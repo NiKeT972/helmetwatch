@@ -414,7 +414,8 @@ is the costly mistake).
 def build_ui() -> gr.Blocks:
     with gr.Blocks(title="HelmetWatch") as demo:
         gr.Markdown(f"# HelmetWatch `v{__version__}`\nPer-worker safety-helmet compliance from camera images.")
-        status = gr.Markdown("_Loading model…_")
+        if not public_demo():
+            status = gr.Markdown("_Loading model…_")
         with gr.Tab("Image"):
             with gr.Row():
                 with gr.Column(scale=1):
