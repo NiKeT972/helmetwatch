@@ -10,9 +10,8 @@ license: agpl-3.0
 Per-worker safety-helmet compliance for factory and warehouse camera footage: it detects every worker, decides
 whether **that worker** is wearing a hard hat, and flags the scene as UNSAFE / CHECK NEEDED / SAFE.
 
-> **Model status:** the first Kaggle run completed model training and validation, then ran out of GPU memory
-> during test prediction. The notebook now predicts in bounded batches and retries smaller batches on GPU memory
-> errors. Final exports and held-out evaluation are pending verification.
+> **Model status:** the recovery run reused both trained checkpoints, evaluated the selected YOLO26s model,
+> and exported PyTorch and ONNX weights, class thresholds, and metrics. Test results are below.
 
 ## Data so far
 
@@ -94,10 +93,23 @@ thresholds and the model input size. Image decoding and report generation are ou
 The dataset has sparse person labels and no explicit unclear-head labels, so there is no UNKNOWN accuracy score.
 The image verdict comparison uses labelled heads and can disagree with the app when additional workers are unclear.
 
-| Check | Result |
-| --- | --- |
-| Kaggle validation, selected YOLO26s | Bare-head precision 0.941, recall 0.900 and mAP50–95 0.663 (first run notes) |
-| Held-out worker accuracy and CPU latency | Pending the trained export and full evaluation |
+The Kaggle evaluation scores each labelled head at validation thresholds of `0.379` for `person`,
+`0.357` for `helmet`, and `0.563` for `no_helmet`.
+
+| Evaluation set | Images | Labelled-head accuracy | Bare-head recall |
+| --- | ---: | ---: | ---: |
+| Hard Hat Workers test | 1,057 | 95.25% | 90.68% |
+| Tagged hard cases | 56 | 86.02% | 79.89% |
+| Synthetic CCTV test | 16 | 91.67% | 84.62% |
+
+The held-out box mAP50 was 0.975 overall, and mAP50–95 was 0.747. Bare-head recall fell to 42.86% in the
+18 low-light hard cases. The CCTV split contains 13 labelled bare heads. These Kaggle results measure
+labelled-head decisions. The local evaluator measures the app's worker decisions and CPU latency.
+
+The ONNX export ran locally on six sample stills and three short clips generated from those stills. In the
+mixed clip, five tracks remained stable across 18 frames. Its three bare-head tracks each logged a single
+violation at the configured 2.0 seconds. Other samples showed a missed bare head and an extra track, so
+detector errors can still affect counts and verdicts. The clips exercise short tracks under camera motion.
 
 ## Hosted demo
 

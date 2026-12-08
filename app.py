@@ -157,7 +157,7 @@ def alerts_line() -> str:
     return "E-mail alerts: **on**" if p is None else f"E-mail alerts: {p}."
 
 
-EVENT_COLS = ["time", "worker", "no helmet for (s)", "at (s) in stream", "alert", "snapshot"]
+EVENT_COLS = ["time", "worker", "no helmet for (s)", "bare head first seen (s)", "alert", "snapshot"]
 WORKER_COLS = ["worker", "status", "in view from (s)", "to (s)", "frames", "violation at (s)", "note"]
 
 
