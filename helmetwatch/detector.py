@@ -65,6 +65,8 @@ class HostedOnnx:
         options.inter_op_num_threads = 1
         options.enable_cpu_mem_arena = False
         options.enable_mem_pattern = False
+        options.add_session_config_entry("session.disable_prepacking", "1")
+        options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED
         self.session = ort.InferenceSession(str(weights), options, providers=["CPUExecutionProvider"])
         model_input, = self.session.get_inputs()
         self.input_name = model_input.name

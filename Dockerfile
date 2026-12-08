@@ -4,6 +4,7 @@ ENV PYTHONUNBUFFERED=1 \
     GRADIO_SERVER_NAME=0.0.0.0 \
     GRADIO_SERVER_PORT=7860 \
     HELMETWATCH_PUBLIC_DEMO=1 \
+    MALLOC_ARENA_MAX=2 \
     OUTPUT_DIR=/tmp/helmetwatch \
     DB_PATH=/tmp/helmetwatch/demo.sqlite
 

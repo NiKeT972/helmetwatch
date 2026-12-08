@@ -56,7 +56,7 @@ def get_detector():
         if _detector is None and _detector_error is None:
             try:
                 from helmetwatch.detector import Detector
-                _detector = Detector(hosted=public_demo())
+                _detector = Detector(hosted=public_demo(), warmup=not public_demo())
             except Exception as e:  # missing settings, no network, bad file: shown in the UI, not a crash
                 _detector_error = str(e)
                 log.warning("model not loaded: %s", e)
@@ -523,7 +523,8 @@ def build_ui() -> gr.Blocks:
 
         with gr.Tab("About"):
             gr.Markdown(about_text())
-        demo.load(model_status, None, status, concurrency_id="inference")
+        if not public_demo():
+            demo.load(model_status, None, status, concurrency_id="inference")
     return demo
 
 
