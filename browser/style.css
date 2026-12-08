@@ -1,0 +1,73 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #152a2a;
+  background: #f5f5ee;
+  --ink: #142b29;
+  --muted: #465e56;
+  --line: #d6ded2;
+  --green: #145948;
+  --panel: #fefff9;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+h1, h2, p { margin: 0; }
+a { color: inherit; }
+button, input { font: inherit; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #247e68; outline-offset: 4px; }
+.shell { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+.site-header { border-bottom: 1px solid var(--line); background: var(--panel); }
+.bar { min-height: 68px; display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; }
+.brand { font-size: 1.25rem; font-weight: 800; text-decoration: none; letter-spacing: -.05em; }
+.brand span { color: var(--green); }
+nav { display: flex; gap: clamp(.8rem, 4vw, 2rem); }
+nav a { font-size: .91rem; text-decoration-thickness: 1px; text-underline-offset: .25rem; }
+.intro { margin: 52px 0 26px; }
+.intro h1 { font-size: clamp(2rem, 5vw, 3.55rem); letter-spacing: -.065em; line-height: 1.05; }
+.intro p, .section-heading p, .privacy, fieldset p { color: var(--muted); line-height: 1.5; margin-top: .65rem; }
+.workspace { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; }
+.options, .preview, .results, .dashboard { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.options, .results, .dashboard { padding: 23px; }
+h2 { font-size: 1.35rem; letter-spacing: -.035em; }
+.file-label { display: block; margin: 1.2rem 0 .55rem; font-weight: 650; }
+input[type=file] { width: 100%; max-width: 100%; padding: .35rem; border: 1px solid var(--line); border-radius: 7px; font-size: .85rem; }
+input::file-selector-button { padding: .48rem .60rem; border: 0; border-radius: 4px; background: #e0ebe0; color: var(--ink); margin-right: .55rem; }
+fieldset { margin: 1rem 0 0; border: 1px solid var(--line); border-radius: 7px; padding: .6rem .8rem .7rem; }
+fieldset label { display: block; font-size: .85rem; margin: .55rem 0 .3rem; }
+fieldset p, .privacy { font-size: .84rem; }
+input[type=number] { width: 6.5rem; padding: .35rem; color: inherit; border: 1px solid #9cad9e; border-radius: 5px; }
+.actions { display: flex; gap: .5rem; margin: 1.25rem 0 .8rem; }
+button { padding: .67rem .9rem; border: 1px solid var(--green); border-radius: 6px; color: white; background: var(--green); cursor: pointer; font-weight: 650; }
+button.secondary { background: transparent; color: var(--green); }
+button:disabled { cursor: default; opacity: .6; }
+.preview { padding: 12px; min-width: 0; }
+.monitor { background: #172b2a; min-height: 270px; display: grid; place-items: center; color: #dce8df; border-radius: 8px; overflow: hidden; }
+.monitor p { padding: 20px; text-align: center; }
+canvas { display: block; width: 100%; max-height: 580px; object-fit: contain; }
+#status { color: var(--muted); margin: .65rem .35rem .2rem; font-size: .89rem; overflow-wrap: anywhere; }
+progress { width: calc(100% - .7rem); margin: .35rem; accent-color: var(--green); }
+.results, .dashboard { margin-top: 16px; }
+.dashboard { margin-bottom: 48px; scroll-margin-top: 15px; }
+#counts { color: var(--muted); margin-top: .45rem; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 1.3rem 0; }
+.stats div { background: #ecf1e8; border-radius: 8px; min-width: 0; padding: .9rem; }
+.stats dt { font-size: .83rem; color: var(--muted); }
+.stats dd { font-size: 1.7rem; font-weight: 750; margin: .25rem 0 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; text-align: left; font-size: .9rem; }
+caption { caption-side: top; text-align: left; font-weight: 700; margin: .7rem 0 .45rem; }
+th, td { border-bottom: 1px solid var(--line); padding: .68rem .65rem; white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+#storage-status { margin-top: .8rem; }
+@media (max-width: 760px) {
+  .workspace { grid-template-columns: 1fr; }
+  .intro { margin-top: 32px; }
+  .monitor { min-height: 225px; }
+}
+@media (max-width: 460px) {
+  .shell { width: calc(100% - 24px); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

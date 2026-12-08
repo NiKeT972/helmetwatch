@@ -126,6 +126,20 @@ The demo accepts image and video uploads when weights are configured. Its shared
 sample data and upload results are kept out of that dashboard. Live cameras and email alerts are available locally.
 Free hosts can sleep and their temporary files can reset. The dashboard can be explored while the model is unavailable.
 
+### Browser demo on Vercel
+
+Import this repository into a Vercel Hobby project with `browser` as its Root Directory and no framework preset.
+The static app runs the published 1280 px ONNX model in a Web Worker. Footage stays in the browser.
+The first check downloads roughly 39 MB of weights. Use a current desktop browser and an MP4 or WebM clip.
+
+The browser demo applies the published class thresholds to individual frames, samples video at 2 FPS, and
+associates worker boxes by overlap. Its dashboard keeps up to 100 completed clip summaries in that browser.
+The desktop app provides ByteTrack, a zoomed image re-check, downloadable annotated videos, live cameras,
+and email alerts. Browser checks use a single pass and may handle occlusions differently.
+
+To run the static demo locally, use `python -m http.server 8765 --directory browser` and open
+`http://127.0.0.1:8765`. Run `node --test tests/browser_logic.test.mjs` for the browser decision and timing checks.
+
 ## Licence
 
 AGPL-3.0 (see [`LICENSE`](LICENSE)), matching the Ultralytics YOLO library it builds on.
