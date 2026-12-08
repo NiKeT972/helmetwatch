@@ -106,6 +106,11 @@ The held-out box mAP50 was 0.975 overall, and mAP50–95 was 0.747. Bare-head re
 18 low-light hard cases. The CCTV split contains 13 labelled bare heads. These Kaggle results measure
 labelled-head decisions. The local evaluator measures the app's worker decisions and CPU latency.
 
+On the same 1,057 held-out images, the local CPU app correctly classified 90.42% of 3,829 labelled
+workers and recalled 90.89% of bare heads. Image verdicts agreed with the labels 83.54% of the time.
+The app flagged 173 of 187 images labelled unsafe (92.51%). CPU analysis latency was 671 ms median
+and 1,791 ms at the 95th percentile after warm-up. Bare-head recall on the 18 low-light cases was 47.62%.
+
 The ONNX export ran locally on six sample stills and three short clips generated from those stills. In the
 mixed clip, five tracks remained stable across 18 frames. Its three bare-head tracks each logged a single
 violation at the configured 2.0 seconds. Other samples showed a missed bare head and an extra track, so

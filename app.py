@@ -56,7 +56,7 @@ def get_detector():
         if _detector is None and _detector_error is None:
             try:
                 from helmetwatch.detector import Detector
-                _detector = Detector()
+                _detector = Detector(hosted=public_demo())
             except Exception as e:  # missing settings, no network, bad file: shown in the UI, not a crash
                 _detector_error = str(e)
                 log.warning("model not loaded: %s", e)
@@ -433,7 +433,8 @@ def build_ui() -> gr.Blocks:
             with gr.Row():
                 pdf = gr.File(label="PDF report", interactive=False)
                 raw = gr.JSON(label="Raw result (JSON)")
-            btn.click(check_image, [inp, second, pdf_on], [out_img, verdict, table, pdf, raw])
+            btn.click(check_image, [inp, second, pdf_on], [out_img, verdict, table, pdf, raw],
+                      concurrency_id="inference")
         vs = VideoSettings.from_env()
         with gr.Tab("Video"):
             gr.Markdown("Each tracked worker is counted once. A violation requires consecutive bare-head "
@@ -462,7 +463,8 @@ def build_ui() -> gr.Blocks:
                                         interactive=False)
                 v_gallery = gr.Gallery(label="Violation snapshots", columns=3, height=260)
             v_btn.click(check_video, [vid, v_fps, v_sec, v_max, v_cam],
-                        [v_frame, v_md, v_out, v_workers, v_events, v_gallery], concurrency_limit=1)
+                        [v_frame, v_md, v_out, v_workers, v_events, v_gallery], concurrency_limit=1,
+                        concurrency_id="inference")
 
         if not public_demo():
             with gr.Tab("Live"):
@@ -521,7 +523,7 @@ def build_ui() -> gr.Blocks:
 
         with gr.Tab("About"):
             gr.Markdown(about_text())
-        demo.load(model_status, None, status)
+        demo.load(model_status, None, status, concurrency_id="inference")
     return demo
 
 
