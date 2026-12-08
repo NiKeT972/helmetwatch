@@ -62,3 +62,10 @@ test("rechecking never assigns a previously linked head to an unclear worker", a
   assert.equal(workers[0].status, STATUS.unknown);
   assert.equal(workers[1].status, STATUS.helmet);
 });
+
+test("an unclear worker stays unclear when the crop suggests a helmet", async () => {
+  const workers = [{ id: 1, box, status: STATUS.unknown }];
+  await recheckUnclear(workers, [0.379, 0.357, 0.563], 120, 120,
+    async () => [{ box: [15, 13, 35, 35], label: 1, score: 0.8 }]);
+  assert.equal(workers[0].status, STATUS.unknown);
+});

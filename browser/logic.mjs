@@ -120,9 +120,11 @@ export async function recheckUnclear(workers, thresholds, width, height, detectC
         .filter(match => Number.isFinite(match.cost)).sort((a, b) => a.cost - b.cost);
       if (!matches.length) continue;
       const { head } = matches[0];
+      // A helmet candidate from the relaxed crop still needs manual review.
+      if (head.label !== 2) break;
       worker.head = head.box;
       worker.score = head.score;
-      worker.status = head.label === 2 ? STATUS.bare : STATUS.helmet;
+      worker.status = STATUS.bare;
       worker.rechecked = true;
       taken.push(head.box);
       break;
