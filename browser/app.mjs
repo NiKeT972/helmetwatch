@@ -3,10 +3,13 @@ import { ClipTracker, STATUS, summarize } from "./logic.mjs";
 const byId = id => document.getElementById(id);
 const input = byId("media"), canvas = byId("frame"), progress = byId("progress");
 const message = byId("status"), form = byId("review-form");
+const unannotated = document.createElement("canvas");
+const exposure = byId("brighten-preview");
 const storageKey = "helmetwatch.browser.sessions.v1";
 const interval = 0.5;
 let runtime;
 let controller;
+let preview;
 let sessions = readSessions();
 
 function readSessions() {
@@ -156,8 +159,23 @@ function draw(source, workers, clip = false) {
   const scale = Math.min(1, 1280 / Math.max(width, height));
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
+  unannotated.width = canvas.width;
+  unannotated.height = canvas.height;
+  unannotated.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+  preview = { workers, clip, scale };
+  paintPreview();
+  byId("placeholder").hidden = true;
+  canvas.hidden = false;
+}
+
+function paintPreview() {
+  if (!preview) return;
+  const { workers, clip, scale } = preview;
   const ctx = canvas.getContext("2d");
-  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.filter = exposure.checked ? "brightness(1.65)" : "none";
+  ctx.drawImage(unannotated, 0, 0);
+  ctx.filter = "none";
   ctx.font = "bold 14px system-ui";
   ctx.textBaseline = "middle";
   ctx.lineWidth = 2;
@@ -181,8 +199,6 @@ function draw(source, workers, clip = false) {
     ctx.fillStyle = "#102320";
     ctx.fillText(label, labelX + 6, labelY + 11);
   }
-  byId("placeholder").hidden = true;
-  canvas.hidden = false;
 }
 
 function showResults(workers, clip, lowLight) {
@@ -192,6 +208,7 @@ function showResults(workers, clip, lowLight) {
     !workers.length ? "No workers found" : (clip ? "No sustained violations" : "Safe");
   const warning = byId("quality-warning");
   warning.hidden = !lowLight;
+  byId("exposure-control").hidden = !lowLight;
   warning.textContent = clip ?
     "At least half the checked frames had low light. Review the clip manually for workers the model may have missed." :
     "This photo is dark. Review it manually for workers the model may have missed.";
@@ -262,6 +279,10 @@ form.addEventListener("submit", async event => {
   byId("stop").hidden = false;
   byId("results").hidden = true;
   byId("placeholder").hidden = false;
+  byId("exposure-control").hidden = true;
+  exposure.checked = false;
+  preview = undefined;
+  unannotated.width = 0;
   canvas.hidden = true;
   message.textContent = "Preparing the model and checking the first frame…";
   const url = URL.createObjectURL(file);
@@ -282,6 +303,7 @@ form.addEventListener("submit", async event => {
 });
 
 input.addEventListener("change", mode);
+exposure.addEventListener("change", paintPreview);
 byId("stop").addEventListener("click", () => controller?.abort());
 window.addEventListener("storage", event => {
   if (event.key === storageKey) {

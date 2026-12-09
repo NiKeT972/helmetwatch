@@ -141,6 +141,7 @@ downloadable annotated videos, live cameras, and email alerts.
 
 Dark photos and clips with at least half of their sampled frames in low light prompt manual review.
 Confirmed violations still appear in the results. The browser dashboard retains the count of low-light clips.
+The **Brighten preview for manual review** option adjusts only the displayed photo or sampled video frame.
 
 To run the static demo locally, use `python -m http.server 8765 --directory browser` and open
 `http://127.0.0.1:8765`. Run `node --test tests/browser_logic.test.mjs` for the browser decision and timing checks.
