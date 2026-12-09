@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyse, ClipTracker, recheckUnclear, STATUS } from "../browser/logic.mjs";
+import { analyse, ClipTracker, meanLuma, recheckUnclear, STATUS } from "../browser/logic.mjs";
 
 const box = [0, 10, 50, 110];
 const bare = { box, status: STATUS.bare };
 const helmet = { box, status: STATUS.helmet };
 const unknown = { box, status: STATUS.unknown };
+
+test("light quality measures the footage without including the letterbox", () => {
+  const canvas = Uint8ClampedArray.from([114, 40, 20, 114].flatMap(level => [level, level, level, 255]));
+  assert.equal(meanLuma(canvas, 4, 1, 0, 2, 1), 30);
+});
 
 test("links a helmet at the head and marks a body with an unclear head", () => {
   const found = analyse([

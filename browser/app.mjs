@@ -49,8 +49,10 @@ function tableRows(target, rows, columns, emptyText) {
 
 function renderDashboard() {
   let workers = 0, helmet = 0, bare = 0;
+  let darkClips = 0;
   const history = [];
   for (const session of sessions) {
+    if (session.lowLight) darkClips++;
     helmet += session.counts.helmet;
     bare += session.counts.bare;
     workers += session.counts.helmet + session.counts.bare + session.counts.unknown;
@@ -63,6 +65,10 @@ function renderDashboard() {
   byId("total-workers").textContent = workers;
   byId("total-alerts").textContent = history.length;
   byId("compliance").textContent = helmet + bare ? `${Math.round(100 * helmet / (helmet + bare))}%` : "—";
+  const quality = byId("dashboard-quality");
+  quality.hidden = !darkClips;
+  quality.textContent = darkClips === 1 ? "1 clip had low light and needs manual review." :
+    `${darkClips} clips had low light and need manual review.`;
   tableRows("history", history.slice(0, 50), 5, "No sustained violations recorded.");
 }
 
@@ -128,7 +134,7 @@ async function infer(source, signal, secondLook = false) {
     const receive = ({ data }) => {
       cleanup();
       if (data.error) reject(new Error(data.error));
-      else resolve(data.workers);
+      else resolve(data);
     };
     const crash = () => stop(new Error("Unable to start browser inference. Try an up-to-date desktop browser."));
     const abort = () => stop(signal.reason);
@@ -179,11 +185,16 @@ function draw(source, workers, clip = false) {
   canvas.hidden = false;
 }
 
-function showResults(workers, clip) {
+function showResults(workers, clip, lowLight) {
   const counts = summarize(workers);
-  byId("verdict").textContent = !workers.length ? "No workers found" :
-    counts.bare ? (clip ? "Violations detected" : "Unsafe") :
-    counts.unknown ? "Check needed" : (clip ? "No sustained violations" : "Safe");
+  byId("verdict").textContent = counts.bare ? (clip ? "Violations detected" : "Unsafe") :
+    counts.unknown || lowLight ? "Check needed" :
+    !workers.length ? "No workers found" : (clip ? "No sustained violations" : "Safe");
+  const warning = byId("quality-warning");
+  warning.hidden = !lowLight;
+  warning.textContent = clip ?
+    "At least half the checked frames had low light. Review the clip manually for workers the model may have missed." :
+    "This photo is dark. Review it manually for workers the model may have missed.";
   byId("counts").textContent = `${counts.helmet} helmet · ${counts.bare} no helmet · ${counts.unknown} unclear`;
   byId("detail-heading").textContent = clip ? "Violation confirmed at" : "Head confidence";
   tableRows("workers", workers.map(worker => [worker.id, worker.status, clip ?
@@ -197,9 +208,9 @@ function showResults(workers, clip) {
 async function checkPhoto(url, signal) {
   const image = new Image();
   await mediaEvent(image, "load", () => { image.src = url; }, signal);
-  const workers = await infer(image, signal, byId("second-look").checked);
+  const { workers, lowLight } = await infer(image, signal, byId("second-look").checked);
   draw(image, workers);
-  showResults(workers, false);
+  showResults(workers, false, lowLight);
 }
 
 async function checkClip(file, url, seconds, limit, signal) {
@@ -207,6 +218,7 @@ async function checkClip(file, url, seconds, limit, signal) {
   video.preload = "auto";
   video.muted = true;
   const tracker = new ClipTracker(seconds, interval);
+  let dimFrames = 0, analysedFrames = 0;
   try {
     await mediaEvent(video, "loadeddata", () => { video.src = url; }, signal);
     if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error("The clip duration is unavailable.");
@@ -217,13 +229,16 @@ async function checkClip(file, url, seconds, limit, signal) {
     for (let frame = 0; frame * interval < duration; frame++) {
       const time = frame * interval;
       if (frame) await mediaEvent(video, "seeked", () => { video.currentTime = time; }, signal);
-      const workers = await infer(video, signal);
+      const { workers, lowLight } = await infer(video, signal);
+      dimFrames += Number(lowLight);
+      analysedFrames++;
       draw(video, tracker.update(workers, time), true);
       progress.value = Math.min(duration, time + interval);
       message.textContent = `Checking clip · ${time.toFixed(1)} / ${duration.toFixed(1)} seconds`;
     }
-    const counts = showResults(tracker.results(), true);
-    saveSession({ date: Date.now(), clip: file.name, counts, events: tracker.events });
+    const lowLight = dimFrames * 2 >= analysedFrames;
+    const counts = showResults(tracker.results(), true, lowLight);
+    saveSession({ date: Date.now(), clip: file.name, counts, lowLight, events: tracker.events });
   } finally {
     video.removeAttribute("src");
     video.load();

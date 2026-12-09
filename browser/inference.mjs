@@ -1,4 +1,4 @@
-import { analyse, decode, recheckUnclear } from "./logic.mjs";
+import { analyse, decode, LOW_LIGHT_LUMA, meanLuma, recheckUnclear } from "./logic.mjs";
 
 const ortDirectory = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
 const modelDirectory =
@@ -28,7 +28,8 @@ async function load() {
 
 async function detect({ ort, session }, bitmap, x, y, width, height) {
   const gain = Math.min(size / width, size / height);
-  const scaledWidth = Math.round(width * gain), scaledHeight = Math.round(height * gain);
+  const scaledWidth = Math.max(1, Math.round(width * gain));
+  const scaledHeight = Math.max(1, Math.round(height * gain));
   const left = Math.floor((size - scaledWidth) / 2), top = Math.floor((size - scaledHeight) / 2);
   ctx.fillStyle = "rgb(114,114,114)";
   ctx.fillRect(0, 0, size, size);
@@ -45,10 +46,13 @@ async function detect({ ort, session }, bitmap, x, y, width, height) {
     const result = await session.run({ [session.inputNames[0]]: input });
     const output = result[session.outputNames[0]];
     try {
-      return decode(output, width, height, gain, left, top).map(detection => ({
-        ...detection,
-        box: detection.box.map((coordinate, i) => coordinate + (i % 2 ? y : x))
-      }));
+      return {
+        lowLight: meanLuma(pixels, size, left, top, scaledWidth, scaledHeight) < LOW_LIGHT_LUMA,
+        detections: decode(output, width, height, gain, left, top).map(detection => ({
+          ...detection,
+          box: detection.box.map((coordinate, i) => coordinate + (i % 2 ? y : x))
+        }))
+      };
     } finally {
       output.dispose();
     }
@@ -65,12 +69,13 @@ self.onmessage = async ({ data: { bitmap, secondLook } }) => {
     });
     const model = await loading;
     const { width, height } = bitmap;
-    const workers = analyse(await detect(model, bitmap, 0, 0, width, height), model.thresholds);
+    const { detections, lowLight } = await detect(model, bitmap, 0, 0, width, height);
+    const workers = analyse(detections, model.thresholds);
     if (secondLook) {
       await recheckUnclear(workers, model.thresholds, width, height,
-        (x, y, w, h) => detect(model, bitmap, x, y, w, h));
+        async (x, y, w, h) => (await detect(model, bitmap, x, y, w, h)).detections);
     }
-    self.postMessage({ workers });
+    self.postMessage({ workers, lowLight });
   } catch (error) {
     self.postMessage({ error: error?.message || String(error) });
   } finally {

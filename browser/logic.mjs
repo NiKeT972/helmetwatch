@@ -1,9 +1,23 @@
 export const STATUS = { helmet: "HELMET", bare: "NO HELMET", unknown: "UNKNOWN" };
+export const LOW_LIGHT_LUMA = 70;
 const area = ([x1, y1, x2, y2]) => Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
 const overlap = (a, b) => area([Math.max(a[0], b[0]), Math.max(a[1], b[1]),
   Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
 const iou = (a, b) => overlap(a, b) / Math.max(1e-6, area(a) + area(b) - overlap(a, b));
 const contained = (a, b) => overlap(a, b) / Math.max(1e-6, area(a));
+
+export function meanLuma(pixels, stride, x, y, width, height) {
+  const step = Math.max(1, Math.floor(Math.min(width, height) / 64));
+  let total = 0, samples = 0;
+  for (let row = y; row < y + height; row += step) {
+    for (let column = x; column < x + width; column += step) {
+      const i = (row * stride + column) * 4;
+      total += pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114;
+      samples++;
+    }
+  }
+  return total / samples;
+}
 
 function suppress(items, score, duplicate) {
   const kept = [];

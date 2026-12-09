@@ -53,6 +53,7 @@ progress { width: calc(100% - .7rem); margin: .35rem; accent-color: var(--green)
 .results, .dashboard { margin-top: 16px; }
 .dashboard { margin-bottom: 48px; scroll-margin-top: 15px; }
 #counts { color: var(--muted); margin-top: .45rem; }
+.quality-warning { border-left: 3px solid #a36b21; background: #fff2d8; padding: .6rem .75rem; margin: .8rem 0; }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 1.3rem 0; }
 .stats div { background: #ecf1e8; border-radius: 8px; min-width: 0; padding: .9rem; }
 .stats dt { font-size: .83rem; color: var(--muted); }
